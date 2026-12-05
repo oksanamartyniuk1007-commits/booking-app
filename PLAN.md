@@ -58,7 +58,13 @@
 - [x] Схема бази даних — `supabase/migrations/0001_init.sql`
 - [x] Каркас `server/` (бот grammY + API Hono) і `web/` (React + Vite)
   - Примітка: папка бекенду називається `server/` (не `bot/`), бо містить і бота, і HTTP API.
-- [ ] Запис клієнта (instant)
+- [x] Міграція `0002_grants.sql` (права для service_role — нові проєкти Supabase не дають їх автоматично)
+- [x] Запис клієнта (instant): API (`server/src/api.ts`, `slots.ts`), сторінка `web/src/BookingPage.tsx`
+  - вибір послуги → спеціаліста («будь-який вільний») → дата/час → анкета → підтвердження
+  - сповіщення в Telegram власнику/адміну/спеціалісту і клієнту
+  - статуси: instant без передоплати → `confirmed`; з передоплатою → `awaiting_payment`; режим request → `pending`
+  - демо-дані: `npm run seed -- <telegram_id>` (у `server/`) → `/b/demo-dental`, `/b/demo-nails`
+  - шаблони ніш: `server/src/templates.ts`
 - [ ] Налаштування бізнесу (послуги, спеціалісти, графік)
 - [ ] Нагадування
 - [ ] Передоплата monobank
