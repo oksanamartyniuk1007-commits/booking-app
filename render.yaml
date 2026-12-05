@@ -1,0 +1,21 @@
+# Render Blueprint: один сервіс = API + веб-частина + Telegram-бот (вебхук)
+services:
+  - type: web
+    name: vikontse
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: BOT_TOKEN
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: TG_WEBHOOK_SECRET
+        generateValue: true

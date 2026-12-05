@@ -1,6 +1,9 @@
 import { Bot, InlineKeyboard } from 'grammy';
 
-const { BOT_TOKEN, WEB_APP_URL = 'http://localhost:5173' } = process.env;
+const { BOT_TOKEN } = process.env;
+// На Render адреса сервісу приходить у RENDER_EXTERNAL_URL автоматично
+export const PUBLIC_URL = process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? '';
+const WEB_APP_URL = process.env.WEB_APP_URL ?? (PUBLIC_URL || 'http://localhost:5173');
 
 export const bot = BOT_TOKEN ? new Bot(BOT_TOKEN) : null;
 
@@ -26,9 +29,10 @@ function openButton(text: string, path: string) {
   return canUseWebApp ? new InlineKeyboard().webApp(text, url) : new InlineKeyboard().url(text, url);
 }
 
+/** Реєструє команди бота (без запуску) */
 export function setupBot() {
   if (!bot) {
-    console.warn('BOT_TOKEN не задано — бот не запущено. Заповніть server/.env');
+    console.warn('BOT_TOKEN не задано — бот вимкнений. Заповніть server/.env');
     return;
   }
 
@@ -49,5 +53,19 @@ export function setupBot() {
   bot.command('myid', (ctx) => ctx.reply(`Ваш Telegram ID: <code>${ctx.from?.id}</code>`, { parse_mode: 'HTML' }));
 
   bot.catch((err) => console.error('Bot error:', err));
-  bot.start({ onStart: (me) => console.log(`Бот @${me.username} запущено`) });
+}
+
+/**
+ * Локально — long polling. На сервері (є PUBLIC_URL) — вебхук: Telegram сам будить сервіс.
+ * УВАГА: polling видаляє вебхук. Не запускайте локально того ж бота, що працює на сервері —
+ * для розробки створіть окремого тестового бота в @BotFather.
+ */
+export async function startBot(webhookSecret: string | undefined) {
+  if (!bot) return;
+  if (PUBLIC_URL) {
+    await bot.api.setWebhook(`${PUBLIC_URL}/tg/webhook`, { secret_token: webhookSecret, drop_pending_updates: false });
+    console.log(`Бот: вебхук ${PUBLIC_URL}/tg/webhook`);
+  } else {
+    bot.start({ onStart: (me) => console.log(`Бот @${me.username} запущено (polling)`) });
+  }
 }

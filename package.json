@@ -1,0 +1,11 @@
+{
+  "name": "booking-app",
+  "private": true,
+  "scripts": {
+    "build": "npm ci --prefix web --include=dev && npm run build --prefix web && npm ci --prefix server --include=dev && npm run build --prefix server",
+    "start": "npm start --prefix server"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

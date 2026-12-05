@@ -65,6 +65,11 @@
   - статуси: instant без передоплати → `confirmed`; з передоплатою → `awaiting_payment`; режим request → `pending`
   - демо-дані: `npm run seed -- <telegram_id>` (у `server/`) → `/b/demo-dental`, `/b/demo-nails`
   - шаблони ніш: `server/src/templates.ts`
+- [x] Підготовка до хостингу на Render (`render.yaml`, кореневий `package.json`)
+  - один сервіс: API + зібраний web/dist + бот; на сервері бот працює через вебхук `/tg/webhook`
+  - локально (без PUBLIC_URL) бот працює через polling
+  - ⚠ polling видаляє вебхук: для локальної розробки після деплою — окремий тестовий бот
+- [ ] Деплой на Render (потрібен акаунт користувача)
 - [ ] Налаштування бізнесу (послуги, спеціалісти, графік)
 - [ ] Нагадування
 - [ ] Передоплата monobank
