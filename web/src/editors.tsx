@@ -44,7 +44,7 @@ export function ServicesEditor({ value, onChange }: { value: EditableService[]; 
               />
             </label>
             <label className="mini">
-              Перерва після, хв
+              Перерва, хв
               <input
                 type="number"
                 inputMode="numeric"

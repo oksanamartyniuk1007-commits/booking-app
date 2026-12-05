@@ -47,7 +47,12 @@ if (existsSync(webDist)) {
   api.use('/assets/*', serveStatic({ root }));
   api.use('/favicon.svg', serveStatic({ root }));
   // Усі інші сторінки (/b/<slug>, /setup ...) — це React-застосунок
-  api.get('*', (c) => (c.req.path.startsWith('/api/') ? c.json({ error: 'Не знайдено' }, 404) : c.html(indexHtml)));
+  // index.html не кешуємо (Telegram інакше показує стару версію); файли в /assets мають хеш у назві
+  api.get('*', (c) =>
+    c.req.path.startsWith('/api/')
+      ? c.json({ error: 'Не знайдено' }, 404)
+      : c.html(indexHtml, 200, { 'Cache-Control': 'no-cache, no-store, must-revalidate' }),
+  );
   console.log(`Веб-частина: ${webDist}`);
 }
 
