@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { api } from './api.js';
+import { registerBookingActions, tick } from './reminders.js';
 import { bot, PUBLIC_URL, setupBot, startBot } from './bot.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -17,6 +18,20 @@ const WEBHOOK_SECRET = process.env.TG_WEBHOOK_SECRET
   : undefined;
 
 setupBot();
+if (bot) registerBookingActions(bot);
+
+// ---------- Планувальник: Supabase pg_cron викликає кожні 5 хв ----------
+// Безпечно викликати будь-коли: надсилає лише ті нагадування, яким настав час, і лише один раз.
+let tickRunning = false;
+api.get('/cron/tick', async (c) => {
+  if (tickRunning) return c.json({ skipped: 'already running' });
+  tickRunning = true;
+  try {
+    return c.json(await tick());
+  } finally {
+    tickRunning = false;
+  }
+});
 
 // ---------- Вебхук Telegram (лише на сервері; локально — polling) ----------
 if (bot && PUBLIC_URL) {
