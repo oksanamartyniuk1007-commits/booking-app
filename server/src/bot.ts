@@ -63,8 +63,17 @@ export function setupBot() {
 export async function startBot(webhookSecret: string | undefined) {
   if (!bot) return;
   if (PUBLIC_URL) {
-    await bot.api.setWebhook(`${PUBLIC_URL}/tg/webhook`, { secret_token: webhookSecret, drop_pending_updates: false });
-    console.log(`Бот: вебхук ${PUBLIC_URL}/tg/webhook`);
+    const url = `${PUBLIC_URL}/tg/webhook`;
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      try {
+        await bot.api.setWebhook(url, { secret_token: webhookSecret, drop_pending_updates: false });
+        console.log(`Бот: вебхук встановлено ${url}`);
+        return;
+      } catch (e) {
+        console.error(`Бот: не вдалося встановити вебхук (спроба ${attempt}/5):`, (e as Error).message);
+        await new Promise((r) => setTimeout(r, attempt * 5000));
+      }
+    }
   } else {
     bot.start({ onStart: (me) => console.log(`Бот @${me.username} запущено (polling)`) });
   }

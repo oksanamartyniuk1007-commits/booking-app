@@ -3,13 +3,18 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { webhookCallback } from 'grammy';
 import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { api } from './api.js';
 import { bot, PUBLIC_URL, setupBot, startBot } from './bot.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
-const WEBHOOK_SECRET = process.env.TG_WEBHOOK_SECRET;
+// Telegram дозволяє в секреті лише A-Z a-z 0-9 _ -, а згенерований Render-ом може містити + / =.
+// Тому використовуємо sha256-хеш (hex) від заданого значення.
+const WEBHOOK_SECRET = process.env.TG_WEBHOOK_SECRET
+  ? createHash('sha256').update(process.env.TG_WEBHOOK_SECRET).digest('hex')
+  : undefined;
 
 setupBot();
 
