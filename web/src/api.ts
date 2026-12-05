@@ -15,6 +15,7 @@ export interface Business {
   timezone: string;
   booking_mode: 'instant' | 'request';
   max_days_ahead: number;
+  logo_url?: string | null;
 }
 
 export interface Service {
@@ -130,7 +131,8 @@ export interface MyBusiness {
 }
 
 export interface AdminData {
-  business: MyBusiness & { address: string | null; phone: string | null; timezone: string };
+  business: MyBusiness & { address: string | null; phone: string | null; timezone: string; logo_url: string | null };
+  logoSupported: boolean;
   botUsername: string | null;
   services: EditableService[];
   schedule: ScheduleDay[];
@@ -166,6 +168,15 @@ export const adminApi = {
     request(`/api/admin/${id}/schedule`, { method: 'PUT', body: JSON.stringify(schedule) }),
   confirmBooking: (id: string, bookingId: string) => request(`/api/admin/${id}/bookings/${bookingId}/confirm`, { method: 'POST' }),
   cancelBooking: (id: string, bookingId: string) => request(`/api/admin/${id}/bookings/${bookingId}/cancel`, { method: 'POST' }),
+  slots: (id: string, serviceId: string, date: string) =>
+    request<{ slots: Slot[] }>(`/api/admin/${id}/slots?` + new URLSearchParams({ service: serviceId, date })),
+  createBooking: (
+    id: string,
+    body: { serviceId: string; start: string; name: string; phone?: string; comment?: string; force?: boolean },
+  ) => request<{ id: string }>(`/api/admin/${id}/bookings`, { method: 'POST', body: JSON.stringify(body) }),
+  uploadLogo: (id: string, dataUrl: string) =>
+    request<{ logo_url: string }>(`/api/admin/${id}/logo`, { method: 'PUT', body: JSON.stringify({ dataUrl }) }),
+  deleteLogo: (id: string) => request(`/api/admin/${id}/logo`, { method: 'DELETE' }),
 };
 
 export function bookingLinks(slug: string, botUsername: string | null) {

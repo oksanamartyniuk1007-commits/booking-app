@@ -61,7 +61,7 @@ export function ServicesEditor({ value, onChange }: { value: EditableService[]; 
           </label>
         </div>
       ))}
-      <button type="button" className="secondary" onClick={add}>
+      <button type="button" className="add-btn" onClick={add}>
         + Додати послугу
       </button>
       <p className="muted small">Порожня ціна = «ціна після консультації». Перерва після — час на прибирання чи стерилізацію.</p>

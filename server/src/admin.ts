@@ -6,6 +6,8 @@ import { verifyInitData, type TgUser } from './telegram-auth.js';
 import { NICHES } from './templates.js';
 import { bot, notify, escapeHtml } from './bot.js';
 import { formatUk, todayIn, zonedToUtc, addDays } from './time.js';
+import { getSlots, staffForService } from './slots.js';
+import { normalizePhone } from './phone.js';
 
 const BOT_TOKEN = process.env.BOT_TOKEN ?? '';
 export const admin = new Hono();
@@ -245,8 +247,11 @@ admin.get('/api/admin/:bizId', async (c) => {
   if (services.error) throw services.error;
   if (hours.error) throw hours.error;
 
+  const logo = await db.from('businesses').select('logo_url').eq('id', m.business.id).maybeSingle(); // помилка = міграції 0004 ще немає
+
   return c.json({
-    business: m.business,
+    business: { ...m.business, logo_url: logo.error ? null : (logo.data?.logo_url ?? null) },
+    logoSupported: !logo.error,
     botUsername: await getBotUsername(),
     services: services.data.map((s) => ({ ...s, price: s.price == null ? null : Number(s.price), requires_confirmation: s.booking_mode === 'request' })),
     schedule: rowsToSchedule(hours.data),
@@ -408,5 +413,179 @@ admin.post('/api/admin/:bizId/bookings/:id/cancel', async (c) => {
       `Вибачте за незручності.` +
       (username ? ` <a href="https://t.me/${username}?start=${m.business.slug}">Обрати інший час</a>` : ''),
   );
+  return c.json({ ok: true });
+});
+
+// ---------- Ручний запис (клієнт подзвонив / прийшов) ----------
+
+async function slotBusiness(bizId: string) {
+  const { data, error } = await db.from('businesses').select('id, timezone, slot_step_min, max_days_ahead').eq('id', bizId).single();
+  if (error) throw error;
+  return { ...data, min_notice_min: 0 }; // власник може записати і на найближчий час
+}
+
+admin.get('/api/admin/:bizId/slots', async (c) => {
+  const user = tgUser(c);
+  if (!user) return c.json(NOT_TG, 401);
+  const m = await manageable(c.req.param('bizId'), user.id);
+  if (!m) return c.json({ error: 'Немає доступу' }, 403);
+  const { service: serviceId, date } = c.req.query();
+  if (!serviceId || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return c.json({ error: 'Потрібні service і date' }, 400);
+
+  const { data: service } = await db
+    .from('services')
+    .select('id, duration_min, buffer_min')
+    .eq('id', serviceId)
+    .eq('business_id', m.business.id)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (!service) return c.json({ error: 'Послугу не знайдено' }, 404);
+  const slots = await getSlots(await slotBusiness(m.business.id), service, await staffForService(m.business.id, service.id), date);
+  return c.json({ slots });
+});
+
+const ManualBookingSchema = z.object({
+  serviceId: z.string().uuid(),
+  start: z.string().datetime(),
+  name: z.string().trim().min(2, "Вкажіть ім'я клієнта").max(100),
+  phone: z.string().trim().max(20).optional(),
+  comment: z.string().trim().max(1000).optional(),
+  force: z.boolean().default(false), // довільний час поза вільними слотами
+});
+
+admin.post('/api/admin/:bizId/bookings', async (c) => {
+  const user = tgUser(c);
+  if (!user) return c.json(NOT_TG, 401);
+  const m = await manageable(c.req.param('bizId'), user.id);
+  if (!m) return c.json({ error: 'Немає доступу' }, 403);
+  const parsed = ManualBookingSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Перевірте дані' }, 400);
+  const input = parsed.data;
+  const bizId = m.business.id;
+
+  let phone: string | null = null;
+  if (input.phone) {
+    phone = normalizePhone(input.phone);
+    if (!phone) return c.json({ error: 'Невірний номер телефону' }, 400);
+  }
+
+  const { data: service } = await db
+    .from('services')
+    .select('id, name, duration_min, buffer_min, price')
+    .eq('id', input.serviceId)
+    .eq('business_id', bizId)
+    .eq('is_active', true)
+    .maybeSingle();
+  if (!service) return c.json({ error: 'Послугу не знайдено' }, 404);
+
+  const startsAt = new Date(input.start);
+  const candidates = await staffForService(bizId, service.id);
+  if (!candidates.length) return c.json({ error: 'Цю послугу ніхто не виконує' }, 400);
+  const prefer = (ids: string[]) => (ids.includes(m.id) ? m.id : ids[0]);
+
+  let staffId: string;
+  if (input.force) {
+    staffId = prefer(candidates);
+  } else {
+    const slots = await getSlots(await slotBusiness(bizId), service, candidates, todayIn(m.business.timezone, startsAt));
+    const slot = slots.find((s) => s.start === startsAt.toISOString());
+    if (!slot) return c.json({ error: 'Цей час уже зайнятий. Оберіть інший.' }, 409);
+    staffId = prefer(slot.staffIds);
+  }
+
+  // Клієнт: за телефоном (щоб не дублювати постійних), інакше — новий
+  let client: { id: string; tg_user_id: number | null } | null = null;
+  if (phone) {
+    client = (await db.from('clients').select('id, tg_user_id').eq('business_id', bizId).eq('phone', phone).maybeSingle()).data;
+  }
+  if (!client) {
+    const ins = await db.from('clients').insert({ business_id: bizId, name: input.name, phone }).select('id, tg_user_id').single();
+    if (ins.error) throw ins.error;
+    client = ins.data;
+  }
+
+  const ins = await db
+    .from('bookings')
+    .insert({
+      business_id: bizId,
+      staff_id: staffId,
+      service_id: service.id,
+      client_id: client.id,
+      starts_at: startsAt.toISOString(),
+      ends_at: new Date(startsAt.getTime() + (service.duration_min + service.buffer_min) * 60_000).toISOString(),
+      status: 'confirmed',
+      price: service.price,
+      client_comment: input.comment || null,
+    })
+    .select('id')
+    .single();
+  if (ins.error) {
+    if (ins.error.code === '23P01') return c.json({ error: 'На цей час уже є інший запис' }, 409);
+    throw ins.error;
+  }
+
+  // Якщо клієнт уже записувався через Telegram — повідомимо його
+  await notify(
+    client.tg_user_id,
+    `✅ <b>Вас записано!</b>\n\n<b>${escapeHtml(service.name)}</b>\n📅 ${formatUk(startsAt, m.business.timezone)}\n📍 ${escapeHtml(m.business.name)}${m.business.address ? ', ' + escapeHtml(m.business.address) : ''}\n\nНагадаємо напередодні.`,
+  );
+  return c.json({ id: ins.data.id }, 201);
+});
+
+// ---------- Логотип ----------
+
+const LOGO_BUCKET = 'logos';
+let bucketReady = false;
+async function ensureBucket() {
+  if (bucketReady) return;
+  const { error } = await db.storage.getBucket(LOGO_BUCKET);
+  if (error) {
+    const created = await db.storage.createBucket(LOGO_BUCKET, { public: true, fileSizeLimit: 2 * 1024 * 1024 });
+    if (created.error && !/already exists/i.test(created.error.message)) throw created.error;
+  }
+  bucketReady = true;
+}
+
+admin.put('/api/admin/:bizId/logo', async (c) => {
+  const user = tgUser(c);
+  if (!user) return c.json(NOT_TG, 401);
+  const m = await manageable(c.req.param('bizId'), user.id);
+  if (!m) return c.json({ error: 'Немає доступу' }, 403);
+
+  const body = await c.req.json().catch(() => null);
+  const match = typeof body?.dataUrl === 'string' && body.dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return c.json({ error: 'Підтримуються зображення JPG, PNG або WebP' }, 400);
+  const bytes = Buffer.from(match[2], 'base64');
+  if (bytes.length > 2 * 1024 * 1024) return c.json({ error: 'Файл завеликий (максимум 2 МБ)' }, 400);
+
+  await ensureBucket();
+  const ext = match[1].split('/')[1].replace('jpeg', 'jpg');
+  const path = `${m.business.id}/${Date.now()}.${ext}`;
+  const up = await db.storage.from(LOGO_BUCKET).upload(path, bytes, { contentType: match[1], upsert: true });
+  if (up.error) throw up.error;
+  const url = db.storage.from(LOGO_BUCKET).getPublicUrl(path).data.publicUrl;
+
+  const upd = await db.from('businesses').update({ logo_url: url }).eq('id', m.business.id);
+  if (upd.error) {
+    if (upd.error.code === '42703' || upd.error.code === 'PGRST204') return c.json({ error: 'Потрібно запустити міграцію 0004_logo.sql' }, 500);
+    throw upd.error;
+  }
+
+  // прибираємо попередні версії
+  const { data: files } = await db.storage.from(LOGO_BUCKET).list(m.business.id);
+  const old = (files ?? []).map((f) => `${m.business.id}/${f.name}`).filter((p) => p !== path);
+  if (old.length) await db.storage.from(LOGO_BUCKET).remove(old);
+
+  return c.json({ logo_url: url });
+});
+
+admin.delete('/api/admin/:bizId/logo', async (c) => {
+  const user = tgUser(c);
+  if (!user) return c.json(NOT_TG, 401);
+  const m = await manageable(c.req.param('bizId'), user.id);
+  if (!m) return c.json({ error: 'Немає доступу' }, 403);
+  await db.from('businesses').update({ logo_url: null }).eq('id', m.business.id);
+  const { data: files } = await db.storage.from(LOGO_BUCKET).list(m.business.id);
+  if (files?.length) await db.storage.from(LOGO_BUCKET).remove(files.map((f) => `${m.business.id}/${f.name}`));
   return c.json({ ok: true });
 });

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type BusinessPage, type CreatedBooking, type Service, type Slot, type Staff } from './api';
 import { addDays, dateTimeIn, dayParts, duration, prepayLabel, price, timeIn, todayIn } from './format';
 import { haptic, tgUserName } from './telegram';
+import { BottomBar, Hero } from './ui';
 
 type Step = 'service' | 'staff' | 'time' | 'form' | 'done';
 const ANY = 'any';
@@ -126,11 +127,8 @@ export default function BookingPage({ slug }: { slug: string }) {
   const specialistName = (id: string | undefined) => page.staff.find((s) => s.id === id)?.name;
 
   return (
-    <div className="page">
-      <header className="biz">
-        <h1>{business.name}</h1>
-        {business.address && <p className="muted">📍 {business.address}</p>}
-      </header>
+    <div className={'page' + (step === 'form' ? ' has-bar' : '')}>
+      <Hero name={business.name} url={business.logo_url} subtitle={business.address ? `📍 ${business.address}` : 'Онлайн-запис'} />
 
       {step !== 'service' && step !== 'done' && (
         <button className="back" onClick={back}>
@@ -151,10 +149,13 @@ export default function BookingPage({ slug }: { slug: string }) {
                     <div className="card-main">
                       <strong>{s.name}</strong>
                       {s.description && <span className="muted small">{s.description}</span>}
-                      <span className="muted small">⏱ {duration(s.duration_min)}</span>
+                      <div className="meta">
+                        <span>⏱ {duration(s.duration_min)}</span>
+                        <span>{price(s.price)}</span>
+                      </div>
                       {pp && <span className="badge">💳 {pp}</span>}
                     </div>
-                    <div className="card-price">{price(s.price)}</div>
+                    <span className="chev">›</span>
                   </button>
                 </li>
               );
@@ -243,7 +244,7 @@ export default function BookingPage({ slug }: { slug: string }) {
               </span>
             )}
           </div>
-          <form onSubmit={submit} className="form">
+          <form id="booking-form" onSubmit={submit} className="form">
             <label>
               Ім'я
               <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} autoComplete="name" />
@@ -295,11 +296,12 @@ export default function BookingPage({ slug }: { slug: string }) {
               Коментар <span className="muted small">(необов'язково)</span>
               <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} />
             </label>
-            {formError && <p className="error">{formError}</p>}
-            <button className="primary" disabled={submitting}>
+          </form>
+          <BottomBar error={formError}>
+            <button className="primary" form="booking-form" disabled={submitting}>
               {submitting ? 'Записуємо…' : (service.booking_mode ?? business.booking_mode) === 'request' ? 'Надіслати заявку' : 'Записатися'}
             </button>
-          </form>
+          </BottomBar>
         </section>
       )}
 

@@ -3,6 +3,7 @@ import { adminApi, bookingLinks, type EditableService, type NicheTemplate, type 
 import { defaultSchedule, ScheduleEditor, ServicesEditor, ShareLinks, validateSchedule, validateServices } from './editors';
 import { haptic, tg, tgUserName } from './telegram';
 import { slugify } from './translit';
+import { BottomBar } from './ui';
 
 type Step = 'niche' | 'profile' | 'services' | 'schedule' | 'done';
 const STEPS: Step[] = ['niche', 'profile', 'services', 'schedule'];
@@ -101,7 +102,7 @@ export default function SetupPage() {
   const stepNo = STEPS.indexOf(step) + 1;
 
   return (
-    <div className="page">
+    <div className={'page' + (step !== 'niche' && step !== 'done' ? ' has-bar' : '')}>
       {step !== 'done' && (
         <>
           <div className="progress">
@@ -135,7 +136,9 @@ export default function SetupPage() {
                   <span className="emoji">{t.emoji}</span>
                   <div className="card-main">
                     <strong>{t.label}</strong>
+                    <span className="muted small">{t.services.length} типових послуг</span>
                   </div>
+                  <span className="chev">›</span>
                 </button>
               </li>
             ))}
@@ -204,23 +207,27 @@ export default function SetupPage() {
           <h2>Готово! Ви можете приймати записи</h2>
           <p className="muted">Нові записи надходитимуть вам у цей чат. Розклад на сьогодні — команда /today.</p>
           <ShareLinks links={bookingLinks(result.slug, result.botUsername)} name={name} />
-          <a className="secondary block" href="/admin">
+          <a className="secondary block" href="/admin" style={{ marginTop: 4 }}>
             Перейти в кабінет
           </a>
         </section>
       )}
 
-      {error && <p className="error">{error}</p>}
+      {(step === 'niche' || step === 'done') && error && <p className="error">{error}</p>}
 
       {(step === 'profile' || step === 'services') && (
-        <button className="primary sticky" onClick={next}>
-          Далі
-        </button>
+        <BottomBar error={error}>
+          <button className="primary" onClick={next}>
+            Далі
+          </button>
+        </BottomBar>
       )}
       {step === 'schedule' && (
-        <button className="primary sticky" onClick={finish} disabled={saving}>
-          {saving ? 'Створюємо…' : 'Готово'}
-        </button>
+        <BottomBar error={error}>
+          <button className="primary" onClick={finish} disabled={saving}>
+            {saving ? 'Створюємо…' : 'Створити бізнес'}
+          </button>
+        </BottomBar>
       )}
     </div>
   );

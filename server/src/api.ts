@@ -8,6 +8,7 @@ import { prepayAmount, PAYMENTS_ENABLED } from './prepay.js';
 import { notify, escapeHtml } from './bot.js';
 import { formatUk, todayIn } from './time.js';
 import { admin } from './admin.js';
+import { normalizePhone } from './phone.js';
 
 const BOT_TOKEN = process.env.BOT_TOKEN ?? '';
 
@@ -20,10 +21,32 @@ api.get('/health', (c) => c.json({ ok: true }));
 const BUSINESS_PUBLIC =
   'id, slug, name, niche, description, address, phone, timezone, booking_mode, slot_step_min, min_notice_min, max_days_ahead';
 
-async function loadBusiness(slug: string) {
-  const { data, error } = await db.from('businesses').select(BUSINESS_PUBLIC).eq('slug', slug).maybeSingle();
-  if (error) throw error;
-  return data;
+interface PublicBusiness {
+  id: string;
+  slug: string;
+  name: string;
+  niche: string;
+  description: string | null;
+  address: string | null;
+  phone: string | null;
+  timezone: string;
+  booking_mode: 'instant' | 'request';
+  slot_step_min: number;
+  min_notice_min: number;
+  max_days_ahead: number;
+  logo_url?: string | null;
+}
+
+async function loadBusiness(slug: string): Promise<PublicBusiness | null> {
+  const r = await db.from('businesses').select(`${BUSINESS_PUBLIC}, logo_url`).eq('slug', slug).maybeSingle();
+  // 42703 = колонки ще немає (міграцію 0004 не запущено) — працюємо без логотипу
+  if (r.error?.code === '42703') {
+    const fallback = await db.from('businesses').select(BUSINESS_PUBLIC).eq('slug', slug).maybeSingle();
+    if (fallback.error) throw fallback.error;
+    return fallback.data as PublicBusiness | null;
+  }
+  if (r.error) throw r.error;
+  return r.data as PublicBusiness | null;
 }
 
 function tgUserFrom(header: string | undefined): TgUser | null {
@@ -97,12 +120,6 @@ const BookingInput = z.object({
   answers: z.record(z.string(), z.union([z.string().max(2000), z.boolean()])).optional(),
 });
 
-function normalizePhone(raw: string): string | null {
-  let d = raw.replace(/\D/g, '');
-  if (d.length === 10 && d.startsWith('0')) d = '38' + d; // 0XX XXX XX XX → 380...
-  if (d.length < 11 || d.length > 15) return null;
-  return '+' + d;
-}
 
 api.post('/api/b/:slug/bookings', async (c) => {
   const parsed = BookingInput.safeParse(await c.req.json().catch(() => null));
