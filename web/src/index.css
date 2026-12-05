@@ -105,3 +105,55 @@ button { font: inherit; color: inherit; cursor: pointer; }
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Реєстрація і кабінет ---------- */
+.mt { margin-top: 24px; }
+.ok { color: #16a34a; }
+.block { display: block; text-align: center; text-decoration: none; margin-top: 12px; }
+.emoji { font-size: 1.6rem; width: 36px; text-align: center; }
+
+.progress { height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 25%, transparent); overflow: hidden; margin-bottom: 6px; }
+.progress > div { height: 100%; background: var(--accent); transition: width 0.3s; }
+
+.secondary {
+  border: 0; border-radius: 12px; padding: 12px; font-weight: 500;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
+}
+.small-btn { padding: 8px 12px; font-size: 0.88rem; border-radius: 10px; }
+.icon-btn { background: none; border: 0; padding: 6px; font-size: 1rem; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--link); justify-self: start; }
+.primary.sticky { position: sticky; bottom: 12px; width: 100%; margin-top: 16px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); }
+
+.editor { display: grid; gap: 10px; }
+.edit-card { display: grid; gap: 10px; background: var(--bg); border-radius: var(--radius); padding: 12px 14px; }
+.edit-card.off { opacity: 0.7; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.mini { display: grid; gap: 4px; font-size: 0.78rem; color: var(--muted); flex: 1; min-width: 90px; }
+.check { display: flex; align-items: center; gap: 10px; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+.editor input:not([type='checkbox']), .form input, .biz-select, .slug-input {
+  font: inherit; color: var(--text); background: var(--bg2);
+  border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  border-radius: 10px; padding: 9px 10px; width: 100%;
+}
+.editor input[type='time'] { width: auto; flex: 1; min-width: 96px; }
+.slug-input { display: flex; align-items: center; gap: 2px; padding: 0 10px; background: var(--bg); }
+.slug-input input { border: 0 !important; padding: 11px 0 !important; background: transparent !important; }
+.biz-select { margin-bottom: 12px; background: var(--bg); }
+
+.share { display: grid; gap: 12px; background: var(--bg); border-radius: var(--radius); padding: 14px; text-align: left; }
+.share-row { display: grid; gap: 4px; }
+.share code { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 16px; scrollbar-width: none; }
+.tabs button { border: 0; border-radius: 999px; padding: 8px 14px; background: var(--bg); white-space: nowrap; }
+.tabs button.active { background: var(--accent); color: var(--accent-text); }
+
+.day-group h3 { font-size: 0.95rem; margin: 16px 0 8px; text-transform: capitalize; }
+.booking { display: flex; gap: 12px; background: var(--bg); border-radius: var(--radius); padding: 12px 14px; }
+.booking-time { font-weight: 700; font-size: 1.05rem; min-width: 48px; }
+.actions { margin-top: 6px; }
+.badge.warn { background: color-mix(in srgb, #f59e0b 18%, transparent); color: #b45309; }
+.badge.ok { background: color-mix(in srgb, #16a34a 15%, transparent); color: #15803d; }

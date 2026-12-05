@@ -6,6 +6,8 @@ interface TelegramWebApp {
   ready(): void;
   expand(): void;
   HapticFeedback?: { notificationOccurred(type: 'success' | 'error' | 'warning'): void };
+  openTelegramLink?(url: string): void;
+  showConfirm?(message: string, callback: (ok: boolean) => void): void;
 }
 
 declare global {
@@ -27,6 +29,18 @@ export function initTelegram() {
 export function tgUserName(): string {
   const u = tg?.initDataUnsafe.user;
   return u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : '';
+}
+
+/** Підтвердження дії: нативний діалог Telegram або звичайний confirm у браузері */
+export function confirmAction(message: string): Promise<boolean> {
+  if (tg?.showConfirm) return new Promise((resolve) => tg!.showConfirm!(message, resolve));
+  return Promise.resolve(window.confirm(message));
+}
+
+export function shareLink(url: string, text: string) {
+  const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+  if (tg?.openTelegramLink) tg.openTelegramLink(share);
+  else window.open(share, '_blank');
 }
 
 export function haptic(type: 'success' | 'error') {

@@ -7,11 +7,13 @@ import { verifyInitData, type TgUser } from './telegram-auth.js';
 import { prepayAmount, PAYMENTS_ENABLED } from './prepay.js';
 import { notify, escapeHtml } from './bot.js';
 import { formatUk, todayIn } from './time.js';
+import { admin } from './admin.js';
 
 const BOT_TOKEN = process.env.BOT_TOKEN ?? '';
 
 export const api = new Hono();
 api.use('/api/*', cors());
+api.route('/', admin);
 
 api.get('/health', (c) => c.json({ ok: true }));
 
@@ -73,6 +75,7 @@ api.get('/api/b/:slug/slots', async (c) => {
     .select('id, duration_min, buffer_min')
     .eq('id', serviceId)
     .eq('business_id', business.id)
+    .eq('is_active', true)
     .maybeSingle();
   if (!service) return c.json({ error: 'Послугу не знайдено' }, 404);
 

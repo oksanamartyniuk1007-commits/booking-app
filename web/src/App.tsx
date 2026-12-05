@@ -1,19 +1,15 @@
+import AdminPage from './AdminPage';
 import BookingPage from './BookingPage';
+import SetupPage from './SetupPage';
 
-// Простий роутинг без бібліотек: /b/<slug> — сторінка запису бізнесу
+// Простий роутинг без бібліотек
 export default function App() {
   const path = window.location.pathname;
 
   const booking = path.match(/^\/b\/([a-z0-9-]+)\/?$/);
   if (booking) return <BookingPage slug={booking[1]} />;
-
-  if (path.startsWith('/setup')) {
-    return (
-      <div className="centered">
-        <p>🛠 Реєстрація бізнесу — незабаром.</p>
-      </div>
-    );
-  }
+  if (path.startsWith('/setup')) return <SetupPage />;
+  if (path.startsWith('/admin')) return <AdminPage />;
 
   return (
     <div className="centered">

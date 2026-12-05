@@ -95,6 +95,86 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+// ---------- Кабінет і реєстрація ----------
+
+export interface EditableService {
+  id?: string;
+  name: string;
+  duration_min: number;
+  buffer_min: number;
+  price: number | null;
+  requires_confirmation: boolean;
+}
+
+export interface ScheduleDay {
+  weekday: number; // 1 = пн
+  enabled: boolean;
+  start: string;
+  end: string;
+  breakStart: string | null;
+  breakEnd: string | null;
+}
+
+export interface NicheTemplate {
+  key: string;
+  label: string;
+  emoji: string;
+  services: EditableService[];
+}
+
+export interface MyBusiness {
+  id: string;
+  slug: string;
+  name: string;
+  niche: string;
+}
+
+export interface AdminData {
+  business: MyBusiness & { address: string | null; phone: string | null; timezone: string };
+  botUsername: string | null;
+  services: EditableService[];
+  schedule: ScheduleDay[];
+}
+
+export interface AdminBooking {
+  id: string;
+  starts_at: string;
+  status: 'pending' | 'awaiting_payment' | 'confirmed';
+  client_comment: string | null;
+  answers: Record<string, string | boolean>;
+  client_confirmed_at: string | null;
+  service: { name: string; duration_min: number };
+  staff: { name: string };
+  client: { name: string; phone: string | null };
+}
+
+export const adminApi = {
+  templates: () => request<NicheTemplate[]>('/api/templates'),
+  slugAvailable: (slug: string) =>
+    request<{ available: boolean; reason?: string }>(`/api/slug-available?slug=${encodeURIComponent(slug)}`),
+  setup: (input: Record<string, unknown>) =>
+    request<{ id: string; slug: string; botUsername: string | null }>('/api/setup', { method: 'POST', body: JSON.stringify(input) }),
+  myBusinesses: () => request<{ businesses: MyBusiness[]; botUsername: string | null }>('/api/me/businesses'),
+  load: (id: string) => request<AdminData>(`/api/admin/${id}`),
+  bookings: (id: string) =>
+    request<{ bookings: AdminBooking[]; formFields: { id: string; label: string }[] }>(`/api/admin/${id}/bookings`),
+  saveProfile: (id: string, body: { name: string; address?: string; phone?: string }) =>
+    request(`/api/admin/${id}/profile`, { method: 'PUT', body: JSON.stringify(body) }),
+  saveServices: (id: string, services: EditableService[]) =>
+    request(`/api/admin/${id}/services`, { method: 'PUT', body: JSON.stringify(services) }),
+  saveSchedule: (id: string, schedule: ScheduleDay[]) =>
+    request(`/api/admin/${id}/schedule`, { method: 'PUT', body: JSON.stringify(schedule) }),
+  confirmBooking: (id: string, bookingId: string) => request(`/api/admin/${id}/bookings/${bookingId}/confirm`, { method: 'POST' }),
+  cancelBooking: (id: string, bookingId: string) => request(`/api/admin/${id}/bookings/${bookingId}/cancel`, { method: 'POST' }),
+};
+
+export function bookingLinks(slug: string, botUsername: string | null) {
+  return {
+    telegram: botUsername ? `https://t.me/${botUsername}?start=${slug}` : null,
+    web: `${window.location.origin}/b/${slug}`,
+  };
+}
+
 export const api = {
   business: (slug: string) => request<BusinessPage>(`/api/b/${encodeURIComponent(slug)}`),
   slots: (slug: string, serviceId: string, staffId: string | null, date: string) =>

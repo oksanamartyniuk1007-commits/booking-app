@@ -1,4 +1,6 @@
 import { Bot, InlineKeyboard } from 'grammy';
+import { db } from './db.js';
+import { todayIn, zonedToUtc, addDays } from './time.js';
 
 const { BOT_TOKEN } = process.env;
 // На Render адреса сервісу приходить у RENDER_EXTERNAL_URL автоматично
@@ -42,11 +44,66 @@ export function setupBot() {
       await ctx.reply('Оберіть послугу та зручний час:', { reply_markup: openButton('📅 Записатися', `/b/${slug}`) });
       return;
     }
+    const { count } = await db
+      .from('staff')
+      .select('id', { count: 'exact', head: true })
+      .eq('tg_user_id', ctx.from!.id)
+      .in('role', ['owner', 'admin']);
+    if (count) {
+      await ctx.reply('З поверненням! 👋\n\nКабінет бізнесу — кнопкою нижче, розклад на сьогодні — /today', {
+        reply_markup: openButton('🏢 Мій бізнес', '/admin'),
+      });
+      return;
+    }
     await ctx.reply(
       'Вітаю! Це сервіс онлайн-запису для салонів, клінік і приватних майстрів.\n\n' +
-        'Налаштуйте послуги й графік за 5 хвилин — і клієнти записуватимуться самі.',
+        'Налаштуйте послуги й графік за 5 хвилин — і клієнти записуватимуться самі, а бот нагадуватиме їм про візит.',
       { reply_markup: openButton('🏢 Створити свій бізнес', '/setup') },
     );
+  });
+
+  // Розклад на сьогодні для власника / адміністратора / спеціаліста
+  bot.command('today', async (ctx) => {
+    const { data: roles } = await db
+      .from('staff')
+      .select('id, role, business:businesses(id, name, timezone)')
+      .eq('tg_user_id', ctx.from!.id);
+    if (!roles?.length) return ctx.reply('Ви ще не підключені до жодного бізнесу. Створіть свій: /start');
+
+    const parts: string[] = [];
+    for (const r of roles as unknown as { id: string; role: string; business: { id: string; name: string; timezone: string } }[]) {
+      const tz = r.business.timezone;
+      const day = todayIn(tz);
+      let q = db
+        .from('bookings')
+        .select('starts_at, status, service:services(name), staff:staff(name), client:clients(name, phone)')
+        .eq('business_id', r.business.id)
+        .in('status', ['pending', 'confirmed'])
+        .gte('starts_at', zonedToUtc(day, '00:00', tz).toISOString())
+        .lt('starts_at', zonedToUtc(addDays(day, 1), '00:00', tz).toISOString())
+        .order('starts_at');
+      if (r.role === 'specialist') q = q.eq('staff_id', r.id);
+      const { data } = await q;
+      const rows = (data ?? []) as unknown as {
+        starts_at: string;
+        status: string;
+        service: { name: string };
+        staff: { name: string };
+        client: { name: string; phone: string | null };
+      }[];
+      const time = (iso: string) => new Intl.DateTimeFormat('uk-UA', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+      parts.push(
+        `<b>${escapeHtml(r.business.name)}</b> — ${rows.length ? `${rows.length} запис(ів)` : 'записів немає'}\n` +
+          rows
+            .map(
+              (b) =>
+                `${time(b.starts_at)} ${b.status === 'pending' ? '🕐' : '✅'} ${escapeHtml(b.service.name)} — ${escapeHtml(b.client.name)}` +
+                `${b.client.phone ? ' ' + b.client.phone : ''}${r.role !== 'specialist' ? ` (${escapeHtml(b.staff.name)})` : ''}`,
+            )
+            .join('\n'),
+      );
+    }
+    await ctx.reply(`📅 <b>Сьогодні</b>\n\n${parts.join('\n\n')}`, { parse_mode: 'HTML' });
   });
 
   // Допоміжна команда: дізнатися свій Telegram ID (для прив'язки спеціаліста)
@@ -68,6 +125,16 @@ export async function startBot(webhookSecret: string | undefined) {
       try {
         await bot.api.setWebhook(url, { secret_token: webhookSecret, drop_pending_updates: false });
         console.log(`Бот: вебхук встановлено ${url}`);
+        // Кнопка меню біля поля вводу + список команд
+        await bot.api
+          .setChatMenuButton({ menu_button: { type: 'web_app', text: 'Мій бізнес', web_app: { url: `${PUBLIC_URL}/admin` } } })
+          .catch((e) => console.warn('Menu button:', e.message));
+        await bot.api
+          .setMyCommands([
+            { command: 'start', description: 'Головне меню' },
+            { command: 'today', description: 'Записи на сьогодні' },
+          ])
+          .catch((e) => console.warn('Commands:', e.message));
         return;
       } catch (e) {
         console.error(`Бот: не вдалося встановити вебхук (спроба ${attempt}/5):`, (e as Error).message);
