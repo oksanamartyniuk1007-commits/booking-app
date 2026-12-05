@@ -73,14 +73,22 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(BASE + path, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(tg ? { 'X-Telegram-Init-Data': tg.initData } : {}),
-      ...init?.headers,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(BASE + path, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(tg ? { 'X-Telegram-Init-Data': tg.initData } : {}),
+        ...init?.headers,
+      },
+    });
+  } catch {
+    throw new ApiError('Немає з’єднання. Перевірте інтернет і спробуйте ще раз.', 0);
+  }
+  if (res.status >= 502 && res.status <= 504) {
+    throw new ApiError('Сервер тимчасово недоступний. Спробуйте за хвилину.', res.status);
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(body.error ?? 'Щось пішло не так. Спробуйте ще раз.', res.status);
   return body as T;
