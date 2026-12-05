@@ -5,9 +5,15 @@ export interface PrepayService {
   prepay_new_only: boolean;
 }
 
+/**
+ * Передоплата вимкнена в MVP (рішення від 2026-12-05): додамо, коли з'являться перші клієнти.
+ * Увімкнути: змінна середовища PAYMENTS_ENABLED=true + інтеграція monobank.
+ */
+export const PAYMENTS_ENABLED = process.env.PAYMENTS_ENABLED === 'true';
+
 /** Сума передоплати в гривнях (0 = не потрібна) */
 export function prepayAmount(s: PrepayService, isNewClient: boolean): number {
-  if (s.prepay_mode === 'none') return 0;
+  if (!PAYMENTS_ENABLED || s.prepay_mode === 'none') return 0;
   if (s.prepay_new_only && !isNewClient) return 0;
   const price = s.price == null ? null : Number(s.price);
   const value = Number(s.prepay_value);

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { db } from './db.js';
 import { getSlots, staffForService } from './slots.js';
 import { verifyInitData, type TgUser } from './telegram-auth.js';
-import { prepayAmount } from './prepay.js';
+import { prepayAmount, PAYMENTS_ENABLED } from './prepay.js';
 import { notify, escapeHtml } from './bot.js';
 import { formatUk, todayIn } from './time.js';
 
@@ -51,7 +51,13 @@ api.get('/api/b/:slug', async (c) => {
     serviceIds: links.data!.filter((l) => l.staff_id === s.id).map((l) => l.service_id),
   }));
 
-  return c.json({ business, services: services.data, staff: staffWithServices, formFields: fields.data });
+  return c.json({
+    business,
+    services: services.data,
+    staff: staffWithServices,
+    formFields: fields.data,
+    paymentsEnabled: PAYMENTS_ENABLED,
+  });
 });
 
 // ---------- Вільні слоти ----------

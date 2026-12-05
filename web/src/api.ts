@@ -50,6 +50,7 @@ export interface BusinessPage {
   services: Service[];
   staff: Staff[];
   formFields: FormField[];
+  paymentsEnabled: boolean;
 }
 
 export interface Slot {

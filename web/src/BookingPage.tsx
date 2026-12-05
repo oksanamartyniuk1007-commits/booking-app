@@ -144,7 +144,7 @@ export default function BookingPage({ slug }: { slug: string }) {
           {page.services.length === 0 && <p className="muted">Послуги ще не додано.</p>}
           <ul className="list">
             {page.services.map((s) => {
-              const pp = prepayLabel(s);
+              const pp = page.paymentsEnabled ? prepayLabel(s) : null;
               return (
                 <li key={s.id}>
                   <button className="card" onClick={() => chooseService(s)}>
@@ -237,7 +237,7 @@ export default function BookingPage({ slug }: { slug: string }) {
             <span>📅 {dateTimeIn(slot.start, tz)}</span>
             {staffId && <span>👤 {specialistName(staffId)}</span>}
             <span>💰 {price(service.price)}</span>
-            {prepayLabel(service) && (
+            {page.paymentsEnabled && prepayLabel(service) && (
               <span className="small">
                 💳 {prepayLabel(service)}. Скасування пізніше ніж за {service.refund_hours} год — без повернення.
               </span>
