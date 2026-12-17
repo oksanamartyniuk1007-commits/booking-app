@@ -7,7 +7,7 @@ import { verifyInitData, type TgUser } from './telegram-auth.js';
 import { prepayAmount, PAYMENTS_ENABLED } from './prepay.js';
 import { notify, escapeHtml } from './bot.js';
 import { formatUk, todayIn } from './time.js';
-import { admin } from './admin.js';
+import { admin, getBotUsername } from './admin.js';
 import { normalizePhone } from './phone.js';
 
 const BOT_TOKEN = process.env.BOT_TOKEN ?? '';
@@ -279,7 +279,11 @@ api.post('/api/b/:slug/bookings', async (c) => {
     await notify(tgUser.id, clientMsg);
   }
 
-  return c.json({ booking }, 201);
+  // Записались через сайт (не з Telegram) — даємо посилання, щоб прив'язати запис до Telegram і отримувати сповіщення
+  const username = tgUser ? null : await getBotUsername().catch(() => null);
+  const telegramLink = username ? `https://t.me/${username}?start=bk_${booking.id.replace(/-/g, '')}` : null;
+
+  return c.json({ booking: { ...booking, telegramLink } }, 201);
 });
 
 api.onError((err, c) => {

@@ -101,6 +101,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 .link-btn { background: none; border: 0; padding: 0; color: var(--link); font-weight: 500; justify-self: start; }
 .block { display: block; width: 100%; text-align: center; }
+a.primary { text-decoration: none; }
 .back {
   display: inline-flex; align-items: center; gap: 6px; background: none; border: 0;
   color: var(--link); font-weight: 500; padding: 4px 0 14px;

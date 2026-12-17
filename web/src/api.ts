@@ -64,6 +64,8 @@ export interface CreatedBooking {
   status: 'pending' | 'awaiting_payment' | 'confirmed';
   starts_at: string;
   prepay_amount: number;
+  /** Є, якщо записались через сайт: посилання, щоб отримувати сповіщення в Telegram */
+  telegramLink?: string | null;
 }
 
 export class ApiError extends Error {

@@ -340,7 +340,7 @@ export default function BookingPage({ slug }: { slug: string }) {
                 placeholder="+380 67 123 45 67"
                 autoComplete="tel"
               />
-              {canRequestContact && !phone && (
+              {canRequestContact && (
                 <button type="button" className="secondary small-btn phone-share" onClick={phoneFromTelegram}>
                   📱 Підставити мій номер з Telegram
                 </button>
@@ -412,9 +412,11 @@ export default function BookingPage({ slug }: { slug: string }) {
           )}
           {booking.status === 'confirmed' && <p className="muted">Нагадаємо напередодні візиту.</p>}
           <div className="done-actions">
-            <button className="secondary" onClick={() => openExternal(calendarUrl(service, booking.starts_at, business))}>
-              📅 Додати в календар
-            </button>
+            {booking.telegramLink && (
+              <a className="primary block" href={booking.telegramLink} target="_blank" rel="noopener">
+                🔔 Отримувати сповіщення в Telegram
+              </a>
+            )}
             {mapUrl && (
               <button className="secondary" onClick={() => openExternal(mapUrl)}>
                 🗺 Як дістатися
@@ -428,20 +430,6 @@ export default function BookingPage({ slug }: { slug: string }) {
       )}
     </div>
   );
-}
-
-/** Посилання «Додати в Google Календар» (працює і з телефона, і в Telegram) */
-function calendarUrl(service: Service, startIso: string, business: BusinessPage['business']) {
-  const fmt = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const start = Date.parse(startIso);
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: `${service.name} — ${business.name}`,
-    dates: `${fmt(start)}/${fmt(start + service.duration_min * 60_000)}`,
-    details: business.phone ? `Телефон: ${business.phone}` : 'Онлайн-запис',
-    ...(business.address ? { location: business.address } : {}),
-  });
-  return `https://calendar.google.com/calendar/render?${params}`;
 }
 
 function Avatar({ staff }: { staff: Staff }) {

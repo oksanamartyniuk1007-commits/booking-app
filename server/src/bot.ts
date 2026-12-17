@@ -1,6 +1,6 @@
 import { Bot, InlineKeyboard } from 'grammy';
 import { db } from './db.js';
-import { todayIn, zonedToUtc, addDays } from './time.js';
+import { todayIn, zonedToUtc, addDays, formatUk } from './time.js';
 
 const { BOT_TOKEN } = process.env;
 // На Render адреса сервісу приходить у RENDER_EXTERNAL_URL автоматично
@@ -60,6 +60,54 @@ async function isOwner(tgId: number) {
   return !!count;
 }
 
+/**
+ * Клієнт записався через сайт і натиснув «Отримувати сповіщення в Telegram» (t.me/<bot>?start=bk_<id>).
+ * Прив'язуємо клієнта до його Telegram, щоб приходили підтвердження, нагадування і скасування.
+ */
+async function linkBooking(tgId: number, hex: string, reply: (text: string) => Promise<unknown>) {
+  if (!/^[0-9a-f]{32}$/.test(hex)) return reply('Посилання недійсне.');
+  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  const { data } = await db
+    .from('bookings')
+    .select('id, status, starts_at, business_id, client:clients(id, tg_user_id), service:services(name), business:businesses(name, slug, address, timezone)')
+    .eq('id', id)
+    .maybeSingle();
+  const b = data as unknown as {
+    id: string;
+    status: string;
+    starts_at: string;
+    business_id: string;
+    client: { id: string; tg_user_id: number | null } | null;
+    service: { name: string } | null;
+    business: { name: string; slug: string; address: string | null; timezone: string } | null;
+  } | null;
+  if (!b?.client || !b.business) return reply('Запис не знайдено.');
+  // Запис уже прив'язаний до іншого акаунта — нічого не показуємо
+  if (b.client.tg_user_id && Number(b.client.tg_user_id) !== tgId) return reply('Цей запис уже прив\'язаний до іншого акаунта Telegram.');
+
+  if (!b.client.tg_user_id) {
+    const upd = await db.from('clients').update({ tg_user_id: tgId }).eq('id', b.client.id);
+    if (upd.error) {
+      // У цьому бізнесі вже є картка клієнта з цим Telegram — переносимо запис на неї
+      const { data: existing } = await db.from('clients').select('id').eq('business_id', b.business_id).eq('tg_user_id', tgId).maybeSingle();
+      if (!existing) return reply('Не вдалося підключити сповіщення. Спробуйте пізніше.');
+      await db.from('bookings').update({ client_id: existing.id }).eq('id', b.id);
+    }
+  }
+
+  const when = formatUk(b.starts_at, b.business.timezone);
+  const head =
+    b.status === 'pending' ? '🕐 Заявку отримано — повідомимо, щойно її підтвердять.' :
+    b.status === 'cancelled' ? '❌ Цей запис скасовано.' :
+    b.status === 'awaiting_payment' ? '💳 Час заброньовано, очікуємо передоплату.' :
+    '✅ Ви записані!';
+  await reply(
+    `${head}\n\n<b>${escapeHtml(b.service?.name ?? '')}</b>\n📅 ${when}\n📍 ${escapeHtml(b.business.name)}` +
+      `${b.business.address ? ', ' + escapeHtml(b.business.address) : ''}\n\nСповіщення про цей запис тепер приходитимуть сюди.`,
+  );
+  if (!(await isOwner(tgId))) await setClientMenu(tgId, b.business.slug);
+}
+
 /** Реєструє команди бота (без запуску) */
 export function setupBot() {
   if (!bot) {
@@ -69,6 +117,10 @@ export function setupBot() {
 
   bot.command('start', async (ctx) => {
     const slug = ctx.match; // t.me/<bot>?start=<slug> — запис до конкретного бізнесу
+    if (slug.startsWith('bk_')) {
+      await linkBooking(ctx.from!.id, slug.slice(3), (text) => ctx.reply(text, { parse_mode: 'HTML' }));
+      return;
+    }
     if (slug) {
       const { data: biz } = await db.from('businesses').select('name, address').eq('slug', slug).maybeSingle();
       const head = biz

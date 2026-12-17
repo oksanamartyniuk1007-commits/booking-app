@@ -38,7 +38,7 @@ async function manageable(bizId: string, tgId: number) {
 }
 
 let botUsername: string | null = null;
-async function getBotUsername() {
+export async function getBotUsername() {
   if (!botUsername && bot) botUsername = (await bot.api.getMe()).username ?? null;
   return botUsername;
 }
