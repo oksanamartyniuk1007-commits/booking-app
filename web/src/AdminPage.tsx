@@ -34,7 +34,9 @@ export default function AdminPage() {
       .myBusinesses()
       .then((r) => {
         setBusinesses(r.businesses);
-        setBizId(r.businesses[0]?.id ?? null);
+        // останній обраний (або щойно створений) бізнес, інакше перший
+        const saved = localStorage.getItem('bizId');
+        setBizId(r.businesses.find((b) => b.id === saved)?.id ?? r.businesses[0]?.id ?? null);
       })
       .catch((e: Error) => setError(e.message));
   }, []);
@@ -65,7 +67,11 @@ export default function AdminPage() {
     );
   }
 
-  return <Dashboard key={bizId} bizId={bizId} businesses={businesses} onSwitch={setBizId} />;
+  const switchBiz = (id: string) => {
+    localStorage.setItem('bizId', id);
+    setBizId(id);
+  };
+  return <Dashboard key={bizId} bizId={bizId} businesses={businesses} onSwitch={switchBiz} />;
 }
 
 function Dashboard({ bizId, businesses, onSwitch }: { bizId: string; businesses: MyBusiness[]; onSwitch: (id: string) => void }) {
@@ -84,15 +90,20 @@ function Dashboard({ bizId, businesses, onSwitch }: { bizId: string; businesses:
   return (
     <div className="page has-bar">
       <Hero name={data.business.name} url={data.business.logo_url} subtitle="Кабінет бізнесу" />
-      {businesses.length > 1 && (
-        <select className="biz-select" value={bizId} onChange={(e) => onSwitch(e.target.value)}>
-          {businesses.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-      )}
+      <div className="biz-switch">
+        {businesses.length > 1 && (
+          <select className="grow" value={bizId} onChange={(e) => onSwitch(e.target.value)} aria-label="Бізнес">
+            {businesses.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <a className="secondary small-btn" href="/setup">
+          + Новий бізнес
+        </a>
+      </div>
       <nav className="tabs">
         {TABS.map(([key, label]) => (
           <button key={key} className={tab === key ? 'active' : ''} onClick={() => setTab(key)}>

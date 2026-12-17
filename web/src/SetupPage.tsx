@@ -88,6 +88,7 @@ export default function SetupPage() {
         services,
         schedule,
       });
+      localStorage.setItem('bizId', r.id); // кабінет одразу відкриє новий бізнес
       setResult(r);
       setStep('done');
       haptic('success');
