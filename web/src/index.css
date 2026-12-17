@@ -2,27 +2,30 @@
    Дизайн-система. Кольори беруться з теми Telegram (світла/темна),
    поза Telegram — власна палітра.
    ============================================================ */
+/* Пастельна палітра, майже біла. Власна — не залежить від теми Telegram (там синя кнопка). */
 :root {
-  --bg: var(--tg-theme-bg-color, #ffffff);
-  --bg2: var(--tg-theme-secondary-bg-color, #f4f5f9);
-  --text: var(--tg-theme-text-color, #0f172a);
-  --muted: var(--tg-theme-hint-color, #64748b);
-  --accent: var(--tg-theme-button-color, #5b5bf6);
-  --accent-text: var(--tg-theme-button-text-color, #ffffff);
-  --link: var(--tg-theme-link-color, var(--accent));
-  --danger: #e5484d;
-  --success: #16a34a;
-  --warning: #d97706;
+  --bg: #ffffff;
+  --bg2: #faf7f4;              /* теплий молочний фон */
+  --text: #2e2825;             /* м'який чорний */
+  --muted: #8f847d;
+  --accent: #2e2825;           /* головні кнопки — графіт */
+  --accent-text: #ffffff;
+  --blush: #ead7cf;            /* пудровий акцент */
+  --link: #8a6458;
+  --danger: #c4554d;
+  --success: #5f8a6b;
+  --warning: #b5803a;
 
-  --line: color-mix(in srgb, var(--text) 8%, transparent);
-  --soft: color-mix(in srgb, var(--accent) 10%, transparent);
-  --shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06);
-  --shadow-lg: 0 8px 32px rgb(15 23 42 / 0.16);
+  --line: #efe7e2;
+  --soft: #f6ece7;
+  --shadow: 0 1px 2px rgb(74 54 44 / 0.03), 0 6px 20px rgb(74 54 44 / 0.05);
+  --shadow-lg: 0 8px 32px rgb(74 54 44 / 0.14);
   --r-lg: 20px;
   --r: 14px;
   --r-sm: 10px;
+  --serif: 'Cormorant Garamond', Georgia, serif;
 
-  color-scheme: light dark;
+  color-scheme: light;
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-feature-settings: 'cv11', 'ss01';
   line-height: 1.45;
@@ -32,16 +35,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not(.in-telegram) {
-    --bg: #171a23;
-    --bg2: #0d0f14;
-    --text: #eef0f6;
-    --muted: #8b93a7;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
-  }
-}
-
 * { box-sizing: border-box; }
 body { margin: 0; overflow-x: hidden; }
 /* Елементи сітки/флексу за замовчуванням не стискаються менше за свій вміст —
@@ -49,7 +42,7 @@ body { margin: 0; overflow-x: hidden; }
 .form > *, .share > *, .editor > *, .edit-card > *, .list > li, .card-main > *, .field > *, section { min-width: 0; }
 a { color: var(--link); text-decoration: none; }
 h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
-h2 { font-size: 1.15rem; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 14px; }
+h2 { font-family: var(--serif); font-size: 1.5rem; font-weight: 600; letter-spacing: 0; line-height: 1.15; margin: 0 0 14px; }
 h3 { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 22px 4px 10px; }
 p { margin: 0 0 8px; }
 button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -67,33 +60,36 @@ button:disabled { opacity: 0.55; cursor: default; }
 
 /* ---------- Шапка бізнесу ---------- */
 .hero {
-  position: relative; margin: -16px -16px 20px; padding: 28px 20px 20px;
+  position: relative; overflow: hidden; margin: -16px -16px 20px; padding: 30px 20px 24px; min-height: 128px;
   background:
-    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 55%, #ff7ab6) 0%, transparent 55%),
-    linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #1e1b4b));
-  color: #fff; border-radius: 0 0 28px 28px;
+    radial-gradient(90% 120% at 100% 0%, #f4e4dd 0%, transparent 60%),
+    linear-gradient(180deg, #fffdfb, #f8f1ec);
+  color: var(--text); border-radius: 0 0 28px 28px; border-bottom: 1px solid var(--line);
   display: flex; align-items: center; gap: 14px;
 }
-.hero h1 { color: #fff; font-size: 1.35rem; }
-.hero p { margin: 4px 0 0; color: rgb(255 255 255 / 0.85); font-size: 0.88rem; }
+.hero > div:not(.hero-logo) { position: relative; z-index: 1; min-width: 0; padding-right: 64px; }
+.hero h1 { font-family: var(--serif); font-weight: 600; font-size: 1.85rem; line-height: 1.1; letter-spacing: 0; }
+.hero p { margin: 6px 0 0; color: var(--muted); font-size: 0.88rem; }
+.hero-flower { position: absolute; right: 4px; bottom: -4px; width: 112px; height: auto; color: #1d1a18; opacity: 0.9; pointer-events: none; }
+.hero-edit { background: none; border: 0; padding: 0; margin-top: 8px; color: var(--link); font-size: 0.84rem; font-weight: 500; }
 .hero-logo {
-  width: 64px; height: 64px; border-radius: 18px; flex-shrink: 0; object-fit: cover;
-  background: rgb(255 255 255 / 0.2); border: 2px solid rgb(255 255 255 / 0.35);
-  display: grid; place-items: center; font-weight: 700; font-size: 1.4rem; color: #fff;
-  backdrop-filter: blur(6px);
+  position: relative; z-index: 1;
+  width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0; object-fit: cover;
+  background: #fff; border: 1px solid #e6d9d2; box-shadow: 0 4px 14px rgb(74 54 44 / 0.08);
+  display: grid; place-items: center; font-family: var(--serif); font-weight: 600; font-size: 1.5rem; color: var(--text);
 }
 
 /* ---------- Кнопки ---------- */
 .primary {
   border: 0; border-radius: var(--r); padding: 15px 18px; font-weight: 600; font-size: 1rem;
   background: var(--accent); color: var(--accent-text);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 0 6px 18px rgb(46 40 37 / 0.18);
   transition: transform 0.12s, opacity 0.12s;
 }
 .primary:active:not(:disabled) { transform: scale(0.98); }
 .secondary {
-  border: 0; border-radius: var(--r); padding: 12px 16px; font-weight: 600;
-  background: var(--soft); color: var(--accent); transition: transform 0.12s;
+  border: 1px solid #ecdcd5; border-radius: var(--r); padding: 12px 16px; font-weight: 600;
+  background: var(--soft); color: var(--text); transition: transform 0.12s;
 }
 .secondary:active:not(:disabled) { transform: scale(0.98); }
 .ghost-danger { border: 0; background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); border-radius: var(--r-sm); padding: 8px 12px; font-weight: 600; }
@@ -148,7 +144,7 @@ a.secondary { display: inline-flex; align-items: center; gap: 4px; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 8px 14px; font-weight: 500; font-size: 0.9rem; transition: all 0.15s; }
-.chip.active { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.chip.active { background: var(--blush); color: var(--text); border-color: #dcc3b9; }
 
 .timeoff { display: flex; align-items: center; gap: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 14px; box-shadow: var(--shadow); }
 .timeoff-icon { font-size: 1.4rem; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--warning) 12%, transparent); display: grid; place-items: center; flex-shrink: 0; }
@@ -160,7 +156,7 @@ a.secondary { display: inline-flex; align-items: center; gap: 4px; }
 .badge {
   justify-self: start; display: inline-flex; align-items: center; gap: 4px;
   font-size: 0.76rem; font-weight: 600; padding: 3px 9px; border-radius: 999px;
-  background: var(--soft); color: var(--accent);
+  background: var(--soft); color: #7a5a50;
 }
 .badge.warn { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); }
 .badge.ok { background: color-mix(in srgb, var(--success) 13%, transparent); color: var(--success); }
@@ -181,7 +177,7 @@ a.secondary { display: inline-flex; align-items: center; gap: 4px; }
 }
 .day span:first-child { text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.04em; color: var(--muted); }
 .day strong { font-size: 1.15rem; }
-.day.active { background: var(--accent); color: var(--accent-text); border-color: transparent; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 35%, transparent); }
+.day.active { background: var(--blush); color: var(--text); border-color: #dcc3b9; box-shadow: 0 4px 12px rgb(74 54 44 / 0.08); }
 .day.active span { color: inherit !important; opacity: 0.9; }
 
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
@@ -189,7 +185,7 @@ a.secondary { display: inline-flex; align-items: center; gap: 4px; }
   border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px 0;
   background: var(--bg); font-weight: 600; font-variant-numeric: tabular-nums; transition: all 0.15s;
 }
-.slot.active { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.slot.active { background: var(--blush); color: var(--text); border-color: #dcc3b9; }
 
 /* ---------- Підсумок і форми ---------- */
 .summary {
@@ -210,13 +206,13 @@ input:not([type='checkbox']), textarea, select {
   border-radius: var(--r-sm); padding: 12px 13px; width: 100%; outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+input:focus, textarea:focus, select:focus { border-color: #cfa99c; box-shadow: 0 0 0 3px var(--soft); }
 textarea { resize: vertical; }
 .check { display: flex !important; align-items: center; gap: 10px; font-weight: 500; }
 .check input { width: 22px; height: 22px; accent-color: var(--accent); flex-shrink: 0; }
 
 .slug-input { display: flex; align-items: center; background: var(--bg); border: 1px solid color-mix(in srgb, var(--text) 12%, transparent); border-radius: var(--r-sm); padding-left: 12px; }
-.slug-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+.slug-input:focus-within { border-color: #cfa99c; box-shadow: 0 0 0 3px var(--soft); }
 .slug-input input { border: 0 !important; box-shadow: none !important; padding-left: 2px; background: transparent; }
 
 /* ---------- Редактори послуг і графіка ---------- */
@@ -229,7 +225,7 @@ textarea { resize: vertical; }
 .grow { flex: 1; min-width: 0; }
 .mini { display: grid; gap: 5px; font-size: 0.74rem; font-weight: 500; color: var(--muted); flex: 1; min-width: 92px; }
 .editor input[type='time'] { width: auto; flex: 1; min-width: 100px; font-variant-numeric: tabular-nums; }
-.add-btn { border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, transparent); background: transparent; color: var(--accent); border-radius: var(--r-lg); padding: 14px; font-weight: 600; }
+.add-btn { border: 1.5px dashed #dcc3b9; background: transparent; color: #7a5a50; border-radius: var(--r-lg); padding: 14px; font-weight: 600; }
 
 /* ---------- Посилання ---------- */
 .share { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; text-align: left; box-shadow: var(--shadow); }
@@ -253,7 +249,7 @@ textarea { resize: vertical; }
 .biz-switch a { white-space: nowrap; flex-shrink: 0; }
 
 .booking { display: flex; gap: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--shadow); }
-.booking-time { display: grid; align-content: start; justify-items: center; min-width: 54px; padding: 8px 6px; border-radius: var(--r-sm); background: var(--soft); color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.booking-time { display: grid; align-content: start; justify-items: center; min-width: 54px; padding: 8px 6px; border-radius: var(--r-sm); background: var(--soft); color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
 .booking-time span { font-size: 0.7rem; font-weight: 600; opacity: 0.8; }
 .actions { margin-top: 8px; }
 .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 4px; }
@@ -280,7 +276,7 @@ textarea { resize: vertical; }
 
 /* ---------- Прогрес, успіх, завантаження ---------- */
 .progress { height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; margin-bottom: 8px; }
-.progress > div { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #ff7ab6)); transition: width 0.35s; }
+.progress > div { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #cfa99c, var(--blush)); transition: width 0.35s; }
 
 .done { text-align: center; padding-top: 24px; display: grid; gap: 12px; }
 .done-icon {

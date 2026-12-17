@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { db, ACTIVE_STATUSES } from './db.js';
 import { verifyInitData, type TgUser } from './telegram-auth.js';
 import { NICHES } from './templates.js';
-import { bot, notify, escapeHtml } from './bot.js';
+import { bot, notify, escapeHtml, setOwnerMenu } from './bot.js';
 import { formatUk, todayIn, zonedToUtc, addDays } from './time.js';
 import { getSlots, staffForService } from './slots.js';
 import { normalizePhone } from './phone.js';
@@ -201,6 +201,7 @@ admin.post('/api/setup', async (c) => {
     throw e;
   }
 
+  await setOwnerMenu(user.id); // тепер у власниці з'являється кнопка «Мій бізнес»
   return c.json({ id: biz.id, slug: biz.slug, botUsername: await getBotUsername() }, 201);
 });
 

@@ -89,7 +89,7 @@ function Dashboard({ bizId, businesses, onSwitch }: { bizId: string; businesses:
 
   return (
     <div className="page has-bar">
-      <Hero name={data.business.name} url={data.business.logo_url} subtitle="Кабінет бізнесу" />
+      <Hero name={data.business.name} url={data.business.logo_url} subtitle="Кабінет бізнесу" onEdit={() => setTab('profile')} />
       <div className="biz-switch">
         {businesses.length > 1 && (
           <select className="grow" value={bizId} onChange={(e) => onSwitch(e.target.value)} aria-label="Бізнес">

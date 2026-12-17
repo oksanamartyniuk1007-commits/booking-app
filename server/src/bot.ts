@@ -31,6 +31,35 @@ function openButton(text: string, path: string) {
   return canUseWebApp ? new InlineKeyboard().webApp(text, url) : new InlineKeyboard().url(text, url);
 }
 
+// ---------- Кнопка меню: окремо для власників і для клієнтів ----------
+// За замовчуванням (для всіх) — звичайне меню команд. «Мій бізнес» бачать лише власники/адміни,
+// клієнт бачить «Записатися» до того бізнесу, за посиланням якого прийшов.
+
+const OWNER_COMMANDS = [
+  { command: 'start', description: 'Головне меню' },
+  { command: 'today', description: 'Записи на сьогодні' },
+];
+
+export async function setOwnerMenu(chatId: number) {
+  if (!bot || !canUseWebApp) return;
+  await bot.api
+    .setChatMenuButton({ chat_id: chatId, menu_button: { type: 'web_app', text: 'Мій бізнес', web_app: { url: `${WEB_APP_URL}/admin` } } })
+    .catch((e) => console.warn('Owner menu:', e.message));
+  await bot.api.setMyCommands(OWNER_COMMANDS, { scope: { type: 'chat', chat_id: chatId } }).catch(() => {});
+}
+
+async function setClientMenu(chatId: number, slug: string) {
+  if (!bot || !canUseWebApp) return;
+  await bot.api
+    .setChatMenuButton({ chat_id: chatId, menu_button: { type: 'web_app', text: 'Записатися', web_app: { url: `${WEB_APP_URL}/b/${slug}` } } })
+    .catch((e) => console.warn('Client menu:', e.message));
+}
+
+async function isOwner(tgId: number) {
+  const { count } = await db.from('staff').select('id', { count: 'exact', head: true }).eq('tg_user_id', tgId).in('role', ['owner', 'admin']);
+  return !!count;
+}
+
 /** Реєструє команди бота (без запуску) */
 export function setupBot() {
   if (!bot) {
@@ -49,17 +78,28 @@ export function setupBot() {
         parse_mode: 'HTML',
         reply_markup: openButton('📅 Записатися', `/b/${slug}`),
       });
+      if (biz && !(await isOwner(ctx.from!.id))) await setClientMenu(ctx.from!.id, slug);
       return;
     }
-    const { count } = await db
-      .from('staff')
-      .select('id', { count: 'exact', head: true })
-      .eq('tg_user_id', ctx.from!.id)
-      .in('role', ['owner', 'admin']);
-    if (count) {
+    if (await isOwner(ctx.from!.id)) {
+      await setOwnerMenu(ctx.from!.id);
       await ctx.reply('З поверненням! 👋\n\nКабінет бізнесу — кнопкою нижче, розклад на сьогодні — /today', {
         reply_markup: openButton('🏢 Мій бізнес', '/admin'),
       });
+      return;
+    }
+    // Клієнт без посилання: показуємо салони, де він уже записувався
+    const { data: visits } = await db.from('clients').select('business:businesses(name, slug)').eq('tg_user_id', ctx.from!.id);
+    const mine = ((visits ?? []) as unknown as { business: { name: string; slug: string } | null }[])
+      .map((v) => v.business)
+      .filter((b): b is { name: string; slug: string } => !!b);
+    if (mine.length) {
+      const kb = new InlineKeyboard();
+      for (const b of mine.slice(0, 10)) {
+        const url = `${WEB_APP_URL}/b/${b.slug}`;
+        (canUseWebApp ? kb.webApp(`📅 ${b.name}`, url) : kb.url(`📅 ${b.name}`, url)).row();
+      }
+      await ctx.reply('Вітаю! 👋 Куди записуємось?', { reply_markup: kb });
       return;
     }
     await ctx.reply(
@@ -132,16 +172,11 @@ export async function startBot(webhookSecret: string | undefined) {
       try {
         await bot.api.setWebhook(url, { secret_token: webhookSecret, drop_pending_updates: false });
         console.log(`Бот: вебхук встановлено ${url}`);
-        // Кнопка меню біля поля вводу + список команд
-        await bot.api
-          .setChatMenuButton({ menu_button: { type: 'web_app', text: 'Мій бізнес', web_app: { url: `${PUBLIC_URL}/admin` } } })
-          .catch((e) => console.warn('Menu button:', e.message));
-        await bot.api
-          .setMyCommands([
-            { command: 'start', description: 'Головне меню' },
-            { command: 'today', description: 'Записи на сьогодні' },
-          ])
-          .catch((e) => console.warn('Commands:', e.message));
+        // Для всіх — звичайне меню (без кабінету); власникам — персональна кнопка «Мій бізнес»
+        await bot.api.setChatMenuButton({ menu_button: { type: 'commands' } }).catch((e) => console.warn('Menu button:', e.message));
+        await bot.api.setMyCommands([{ command: 'start', description: 'Записатися' }]).catch((e) => console.warn('Commands:', e.message));
+        const { data: owners } = await db.from('staff').select('tg_user_id').in('role', ['owner', 'admin']).not('tg_user_id', 'is', null);
+        for (const id of new Set((owners ?? []).map((o) => Number(o.tg_user_id)))) await setOwnerMenu(id);
         return;
       } catch (e) {
         console.error(`Бот: не вдалося встановити вебхук (спроба ${attempt}/5):`, (e as Error).message);

@@ -8,6 +8,9 @@ interface TelegramWebApp {
   HapticFeedback?: { notificationOccurred(type: 'success' | 'error' | 'warning'): void };
   openTelegramLink?(url: string): void;
   openLink?(url: string): void;
+  setHeaderColor?(color: string): void;
+  setBackgroundColor?(color: string): void;
+  setBottomBarColor?(color: string): void;
   showConfirm?(message: string, callback: (ok: boolean) => void): void;
 }
 
@@ -24,6 +27,14 @@ export function initTelegram() {
   if (!tg) return;
   tg.ready();
   tg.expand();
+  // Шапка й фон Telegram — у тон пастельної палітри
+  try {
+    tg.setHeaderColor?.('#fffdfb');
+    tg.setBackgroundColor?.('#faf7f4');
+    tg.setBottomBarColor?.('#ffffff');
+  } catch {
+    /* старі версії Telegram не підтримують — не критично */
+  }
   document.documentElement.classList.add('in-telegram');
 }
 
