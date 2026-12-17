@@ -377,7 +377,7 @@ admin.get('/api/admin/:bizId/bookings', async (c) => {
 async function bookingForBusiness(id: string, bizId: string) {
   const { data } = await db
     .from('bookings')
-    .select(`${BOOKING_FIELDS}, business_id`)
+    .select(`${BOOKING_FIELDS}, business_id, staff_id`)
     .eq('id', id)
     .eq('business_id', bizId)
     .maybeSingle();
@@ -385,8 +385,10 @@ async function bookingForBusiness(id: string, bizId: string) {
     id: string;
     starts_at: string;
     status: string;
+    staff_id: string;
     service: { name: string };
-    client: { name: string; tg_user_id: number | null };
+    staff: { name: string } | null;
+    client: { name: string; phone: string | null; tg_user_id: number | null };
   } | null;
 }
 
@@ -424,6 +426,25 @@ admin.post('/api/admin/:bizId/bookings/:id/cancel', async (c) => {
       `Вибачте за незручності.`,
     openButton('📅 Обрати інший час', `/b/${m.business.slug}`),
   );
+
+  // Підтвердження в Telegram для команди: власник/адміни і майстер цього запису
+  const { data: team } = await db
+    .from('staff')
+    .select('id, role, tg_user_id')
+    .eq('business_id', m.business.id)
+    .not('tg_user_id', 'is', null);
+  const recipients = new Set(
+    (team ?? []).filter((s) => s.id === b.staff_id || s.role === 'owner' || s.role === 'admin').map((s) => Number(s.tg_user_id)),
+  );
+  const who = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const teamMsg =
+    `❌ <b>Запис скасовано</b> — час звільнився\n\n<b>${escapeHtml(b.service.name)}</b>\n📅 ${formatUk(b.starts_at, m.business.timezone)}\n` +
+    (b.staff ? `👤 Спеціаліст: ${escapeHtml(b.staff.name)}\n` : '') +
+    `🙋 ${escapeHtml(b.client.name)}${b.client.phone ? ', ' + b.client.phone : ''}\n\n` +
+    `Скасував(ла): ${escapeHtml(who)}\n` +
+    (b.client.tg_user_id ? '✉️ Клієнта сповіщено в Telegram' : '⚠️ Клієнт без Telegram — повідомте його, будь ласка, телефоном');
+  await Promise.all([...recipients].map((id) => notify(id, teamMsg)));
+
   return c.json({ ok: true });
 });
 

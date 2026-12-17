@@ -328,7 +328,7 @@ export default function BookingPage({ slug }: { slug: string }) {
           <form id="booking-form" onSubmit={submit} className="form">
             <label>
               Ім'я
-              <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} autoComplete="name" />
+              <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} autoComplete="name" placeholder="Введіть своє ім'я" />
             </label>
             <label>
               Телефон
@@ -337,7 +337,7 @@ export default function BookingPage({ slug }: { slug: string }) {
                 onChange={(e) => setPhone(e.target.value)}
                 required
                 type="tel"
-                placeholder="+380 67 123 45 67"
+                placeholder="Введіть свій телефон"
                 autoComplete="tel"
               />
               {canRequestContact && (
