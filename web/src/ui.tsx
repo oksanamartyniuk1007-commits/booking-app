@@ -28,36 +28,54 @@ export function BizLogo({ name, url }: { name: string; url?: string | null }) {
   return url ? <img className="hero-logo" src={url} alt="" /> : <div className="hero-logo">{initials(name)}</div>;
 }
 
-/** Квітка тонкою чорною лінією (декор шапки) */
-export function Flower({ className }: { className?: string }) {
+/** Одна квітка (5 пелюсток) з центром у (x, y) */
+function Bloom({ x, y, s = 1, r = 0 }: { x: number; y: number; s?: number; r?: number }) {
   const petal = 'M0 -3 C -11 -10, -10 -26, 0 -33 C 10 -26, 11 -10, 0 -3';
   return (
-    <svg className={className} viewBox="0 0 120 150" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {/* стебло */}
-      <path d="M70 47 C 67 74, 63 102, 50 148" />
+    <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} strokeWidth={0.9 / s}>
+      {[0, 72, 144, 216, 288].map((a) => (
+        <g key={a} transform={`rotate(${a})`}>
+          <path d={petal} />
+          <path d="M0 -5 C -1 -12, -1 -18, 0 -24" strokeWidth={0.5 / s} />
+        </g>
+      ))}
+      <circle r="4" />
+      <circle r="1.2" fill="currentColor" stroke="none" />
+      {[20, 92, 164, 236, 308].map((a) => (
+        <circle key={a} cx={Math.cos((a * Math.PI) / 180) * 7} cy={Math.sin((a * Math.PI) / 180) * 7} r="0.7" fill="currentColor" stroke="none" />
+      ))}
+    </g>
+  );
+}
+
+/** Букетик із трьох квіток тонкою чорною лінією (декор шапки) */
+export function Flower({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 160 170" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {/* стебла сходяться до стрічки */}
+      <path d="M40 66 C 52 88, 70 108, 82 128" />
+      <path d="M92 40 C 92 72, 88 102, 86 128" />
+      <path d="M130 88 C 116 104, 100 118, 90 128" />
+      {/* кінці стебел під стрічкою */}
+      <path d="M83 134 C 81 146, 79 156, 76 166" />
+      <path d="M86 134 C 86 146, 86 156, 86 166" />
+      <path d="M89 134 C 92 146, 94 156, 96 165" />
       {/* листки з прожилками */}
-      <path d="M65 94 C 77 84, 93 84, 104 74 C 96 93, 80 99, 65 94 Z" />
-      <path d="M65 94 C 79 89, 92 82, 104 74" strokeWidth="0.6" />
-      <path d="M58 116 C 46 108, 33 109, 22 99 C 28 116, 44 122, 58 116 Z" />
-      <path d="M58 116 C 46 111, 33 106, 22 99" strokeWidth="0.6" />
-      {/* бутон */}
-      <path d="M67 76 C 78 72, 88 68, 97 60" />
-      <path d="M97 60 C 94 53, 97 46, 104 43 C 107 50, 105 57, 97 60 Z" />
-      <path d="M97 60 C 99 54, 101 48, 104 43" strokeWidth="0.6" />
-      {/* квітка */}
-      <g transform="translate(70 40)">
-        {[0, 72, 144, 216, 288].map((a) => (
-          <g key={a} transform={`rotate(${a})`}>
-            <path d={petal} />
-            <path d="M0 -5 C -1 -12, -1 -18, 0 -24" strokeWidth="0.5" />
-          </g>
-        ))}
-        <circle r="4" />
-        <circle r="1.2" fill="currentColor" stroke="none" />
-        {[20, 92, 164, 236, 308].map((a) => (
-          <circle key={a} cx={Math.cos((a * Math.PI) / 180) * 7} cy={Math.sin((a * Math.PI) / 180) * 7} r="0.7" fill="currentColor" stroke="none" />
-        ))}
-      </g>
+      <path d="M64 98 C 52 94, 40 98, 30 90 C 38 106, 54 108, 64 98 Z" />
+      <path d="M64 98 C 52 97, 40 95, 30 90" strokeWidth="0.6" />
+      <path d="M104 116 C 116 114, 128 118, 140 108 C 132 125, 114 126, 104 116 Z" />
+      <path d="M104 116 C 116 117, 128 114, 140 108" strokeWidth="0.6" />
+      {/* стрічка з бантиком */}
+      <path d="M79 127 C 84 130, 89 130, 94 126" />
+      <path d="M78 134 C 84 137, 89 136, 95 132" />
+      <path d="M86 131 C 72 120, 66 138, 85 133" />
+      <path d="M87 131 C 102 120, 108 138, 88 133" />
+      <path d="M85 133 C 80 140, 76 146, 72 150" />
+      <path d="M88 133 C 94 140, 98 145, 103 148" />
+      {/* три квітки */}
+      <Bloom x={38} y={60} s={0.82} r={-14} />
+      <Bloom x={92} y={34} />
+      <Bloom x={132} y={82} s={0.76} r={18} />
     </svg>
   );
 }

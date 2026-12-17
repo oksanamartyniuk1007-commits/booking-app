@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { db, ACTIVE_STATUSES } from './db.js';
 import { verifyInitData, type TgUser } from './telegram-auth.js';
 import { NICHES } from './templates.js';
-import { bot, notify, escapeHtml, setOwnerMenu } from './bot.js';
+import { bot, notify, escapeHtml, setOwnerMenu, openButton } from './bot.js';
 import { formatUk, todayIn, zonedToUtc, addDays } from './time.js';
 import { getSlots, staffForService } from './slots.js';
 import { normalizePhone } from './phone.js';
@@ -417,12 +417,12 @@ admin.post('/api/admin/:bizId/bookings/:id/cancel', async (c) => {
   if (b.status === 'cancelled') return c.json({ ok: true });
 
   await db.from('bookings').update({ status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_by: 'business' }).eq('id', b.id);
-  const username = await getBotUsername();
+  // Кнопка відкриває одразу форму запису до цього бізнесу (без /start і вітального повідомлення)
   await notify(
     b.client.tg_user_id,
     `❌ <b>Ваш запис скасовано</b>\n\n<b>${escapeHtml(b.service.name)}</b>\n📅 ${formatUk(b.starts_at, m.business.timezone)}\n📍 ${escapeHtml(m.business.name)}\n\n` +
-      `Вибачте за незручності.` +
-      (username ? ` <a href="https://t.me/${username}?start=${m.business.slug}">Обрати інший час</a>` : ''),
+      `Вибачте за незручності.`,
+    openButton('📅 Обрати інший час', `/b/${m.business.slug}`),
   );
   return c.json({ ok: true });
 });

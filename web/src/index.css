@@ -70,7 +70,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 .hero > div:not(.hero-logo) { position: relative; z-index: 1; min-width: 0; padding-right: 64px; }
 .hero h1 { font-family: var(--serif); font-weight: 600; font-size: 1.85rem; line-height: 1.1; letter-spacing: 0; }
 .hero p { margin: 6px 0 0; color: var(--muted); font-size: 0.88rem; }
-.hero-flower { position: absolute; right: 4px; bottom: -4px; width: 112px; height: auto; color: #1d1a18; opacity: 0.9; pointer-events: none; }
+.hero-flower { position: absolute; right: 2px; bottom: -6px; width: 128px; height: auto; color: #1d1a18; opacity: 0.9; pointer-events: none; }
 .hero-edit { background: none; border: 0; padding: 0; margin-top: 8px; color: var(--link); font-size: 0.84rem; font-weight: 500; }
 .hero-logo {
   position: relative; z-index: 1;

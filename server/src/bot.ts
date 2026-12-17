@@ -26,7 +26,7 @@ export function escapeHtml(s: string): string {
 // Web App-кнопки в Telegram працюють лише з https-адресами
 const canUseWebApp = WEB_APP_URL.startsWith('https://');
 
-function openButton(text: string, path: string) {
+export function openButton(text: string, path: string) {
   const url = `${WEB_APP_URL}${path}`;
   return canUseWebApp ? new InlineKeyboard().webApp(text, url) : new InlineKeyboard().url(text, url);
 }
