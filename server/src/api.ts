@@ -85,6 +85,22 @@ api.get('/api/b/:slug', async (c) => {
   });
 });
 
+// ---------- Збережені дані клієнта (для автозаповнення форми) ----------
+// Лише для перевіреного користувача Telegram і лише його власні дані: ім'я й телефон з останнього запису
+api.get('/api/me/contact', async (c) => {
+  const tgUser = tgUserFrom(c.req.header('X-Telegram-Init-Data'));
+  if (!tgUser) return c.json({ name: null, phone: null });
+  const { data } = await db
+    .from('clients')
+    .select('name, phone')
+    .eq('tg_user_id', tgUser.id)
+    .not('phone', 'is', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return c.json({ name: data?.name ?? null, phone: data?.phone ?? null });
+});
+
 // ---------- Вільні слоти ----------
 api.get('/api/b/:slug/slots', async (c) => {
   const { service: serviceId, staff: staffId, date } = c.req.query();

@@ -211,6 +211,7 @@ export const api = {
       `/api/b/${encodeURIComponent(slug)}/slots?` +
         new URLSearchParams({ service: serviceId, date, ...(staffId ? { staff: staffId } : {}) }),
     ),
+  myContact: () => request<{ name: string | null; phone: string | null }>('/api/me/contact'),
   book: (slug: string, input: Record<string, unknown>) =>
     request<{ booking: CreatedBooking }>(`/api/b/${encodeURIComponent(slug)}/bookings`, {
       method: 'POST',

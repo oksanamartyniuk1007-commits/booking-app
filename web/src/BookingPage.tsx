@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type BusinessPage, type CreatedBooking, type Service, type Slot, type Staff } from './api';
 import { addDays, dateTimeIn, dayParts, duration, prepayLabel, price, timeIn, todayIn } from './format';
-import { haptic, openExternal, tgUserName } from './telegram';
+import { canRequestContact, haptic, openExternal, requestPhone, tg, tgUserName } from './telegram';
 import { BottomBar, Hero } from './ui';
 
 type Step = 'service' | 'staff' | 'time' | 'form' | 'done';
@@ -38,6 +38,26 @@ export default function BookingPage({ slug }: { slug: string }) {
       })
       .catch((e: Error) => setLoadError(e.message));
   }, [slug]);
+
+  // Автозаповнення: ім'я й телефон з попереднього запису цього клієнта в Telegram
+  useEffect(() => {
+    if (!tg) return;
+    api
+      .myContact()
+      .then((r) => {
+        if (r.phone) setPhone((p) => p || r.phone!);
+        if (r.name) setName((n) => n || r.name!);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function phoneFromTelegram() {
+    const p = await requestPhone();
+    if (p) {
+      setPhone(p);
+      haptic('success');
+    }
+  }
 
   const tz = page?.business.timezone ?? 'Europe/Kyiv';
   const staffForService = useMemo<Staff[]>(
@@ -320,6 +340,11 @@ export default function BookingPage({ slug }: { slug: string }) {
                 placeholder="+380 67 123 45 67"
                 autoComplete="tel"
               />
+              {canRequestContact && !phone && (
+                <button type="button" className="secondary small-btn phone-share" onClick={phoneFromTelegram}>
+                  📱 Підставити мій номер з Telegram
+                </button>
+              )}
             </label>
             {page.formFields.map((f) =>
               f.kind === 'checkbox' ? (

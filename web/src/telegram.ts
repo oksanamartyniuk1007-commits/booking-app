@@ -12,6 +12,10 @@ interface TelegramWebApp {
   setBackgroundColor?(color: string): void;
   setBottomBarColor?(color: string): void;
   showConfirm?(message: string, callback: (ok: boolean) => void): void;
+  requestContact?(
+    callback: (shared: boolean, response?: { responseUnsafe?: { contact?: { phone_number?: string } } }) => void,
+  ): void;
+  isVersionAtLeast?(version: string): boolean;
 }
 
 declare global {
@@ -59,6 +63,20 @@ export function shareLink(url: string, text: string) {
 export function openExternal(url: string) {
   if (tg?.openLink) tg.openLink(url);
   else window.open(url, '_blank', 'noopener');
+}
+
+/** Чи можна попросити номер телефону з Telegram (кнопка «Поділитися номером») */
+export const canRequestContact = !!tg?.requestContact && (tg.isVersionAtLeast?.('6.9') ?? false);
+
+/** Попросити номер телефону з Telegram. Повертає номер або null, якщо клієнт відмовився */
+export function requestPhone(): Promise<string | null> {
+  if (!canRequestContact) return Promise.resolve(null);
+  return new Promise((resolve) =>
+    tg!.requestContact!((shared, response) => {
+      const p = shared ? response?.responseUnsafe?.contact?.phone_number : undefined;
+      resolve(p ? (p.startsWith('+') ? p : `+${p}`) : null);
+    }),
+  );
 }
 
 export function haptic(type: 'success' | 'error') {
