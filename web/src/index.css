@@ -58,6 +58,46 @@ button:disabled { opacity: 0.55; cursor: default; }
 .ok { color: var(--success); }
 .mt { margin-top: 28px; }
 
+/* ---------- Лендінг (головна сторінка) ---------- */
+.landing { max-width: 960px; margin: 0 auto; padding: 0 20px 48px; }
+.l-hero {
+  position: relative; overflow: hidden; margin: 0 -20px; padding: 56px 28px 48px;
+  background:
+    radial-gradient(70% 120% at 100% 0%, #f4e4dd 0%, transparent 60%),
+    linear-gradient(180deg, #fffdfb, #f8f1ec);
+  border-radius: 0 0 36px 36px; border-bottom: 1px solid var(--line);
+}
+.l-hero-text { position: relative; z-index: 1; max-width: 600px; }
+.l-brand { font-family: var(--serif); font-size: 1.6rem; font-weight: 600; margin-bottom: 18px; }
+.l-hero h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(2.1rem, 5.5vw, 3.2rem); line-height: 1.05; letter-spacing: -0.01em; }
+.l-lead { font-size: 1.1rem; color: var(--muted); margin: 18px 0 28px; max-width: 520px; }
+.l-cta { display: flex; flex-wrap: wrap; gap: 10px; }
+.l-cta a { padding: 15px 22px; }
+.l-flower { position: absolute; right: 2%; bottom: -10px; width: min(300px, 34vw); color: #1d1a18; opacity: 0.85; pointer-events: none; }
+.l-section { margin-top: 56px; }
+.l-section > .muted { margin-top: -6px; margin-bottom: 16px; }
+.l-section h2, .l-final h2 { font-size: 2rem; }
+.l-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.l-card { display: grid; gap: 8px; align-content: start; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px; box-shadow: var(--shadow); }
+.l-card p { margin: 0; font-size: 0.92rem; }
+.l-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.l-steps li { display: flex; gap: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px; box-shadow: var(--shadow); }
+.l-steps p { margin: 4px 0 0; font-size: 0.92rem; }
+.l-num { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; background: var(--blush); font-family: var(--serif); font-weight: 600; font-size: 1.2rem; }
+.l-demo { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.l-demo .card { color: var(--text); }
+.l-icon { color: #4a3a33; }
+.l-price, .l-about { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px; box-shadow: var(--shadow); max-width: 720px; }
+.l-price p, .l-about p { font-size: 1rem; }
+.l-final { margin-top: 56px; text-align: center; display: grid; justify-items: center; gap: 4px; }
+.l-final .primary { padding: 15px 24px; }
+.l-footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); text-align: center; }
+@media (max-width: 640px) {
+  .l-hero { padding: 36px 20px 40px; }
+  .l-flower { width: 130px; right: -10px; opacity: 0.35; }
+  .l-cta a { flex: 1 1 100%; text-align: center; justify-content: center; }
+}
+
 /* ---------- Шапка бізнесу ---------- */
 .hero {
   position: relative; overflow: hidden; margin: -16px -16px 20px; padding: 30px 20px 24px; min-height: 128px;

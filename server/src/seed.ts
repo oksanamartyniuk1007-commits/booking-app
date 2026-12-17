@@ -1,10 +1,14 @@
-// Створює два демо-бізнеси для перевірки: npm run seed -- <ваш_telegram_id>
+// Створює демо-бізнеси для перевірки: npm run seed -- <ваш_telegram_id>
+// Лише один бізнес (інші не чіпаються): npm run seed -- --only=demo-hair [<telegram_id>]
 // Telegram ID можна дізнатися командою /myid у боті. Без ID сповіщення не надходитимуть.
 import 'dotenv/config';
 import { db } from './db.js';
 import { NICHES } from './templates.js';
 
-const ownerTgId = process.argv[2] ? Number(process.argv[2]) : null;
+const args = process.argv.slice(2);
+const idArg = args.find((a) => /^\d+$/.test(a));
+const ownerTgId = idArg ? Number(idArg) : null;
+const only = args.find((a) => a.startsWith('--only='))?.slice('--only='.length);
 
 // Пн–Пт 09:00–18:00 з обідньою перервою, Сб 10:00–15:00
 const HOURS = [
@@ -16,6 +20,7 @@ const HOURS = [
 ];
 
 async function createBusiness(slug: string, name: string, nicheKey: string, staffNames: string[], extra: Record<string, unknown> = {}) {
+  if (only && only !== slug) return;
   const niche = NICHES.find((n) => n.key === nicheKey)!;
   await db.from('businesses').delete().eq('slug', slug); // перезапуск сіду
 
@@ -34,6 +39,7 @@ async function createBusiness(slug: string, name: string, nicheKey: string, staf
         business_id: biz.id,
         position: i,
         name: s.name,
+        description: s.description ?? null,
         duration_min: s.duration_min,
         buffer_min: s.buffer_min ?? 0,
         price: s.price,
@@ -74,4 +80,8 @@ await createBusiness('demo-dental', 'Стоматологія «Посмішка
   address: 'вул. Хрещатик, 1, Київ',
 });
 await createBusiness('demo-nails', 'Nail Studio Марини', 'nails', ['Марина']);
+await createBusiness('demo-hair', 'Перукарня «Локон»', 'hair', ['Ірина', 'Оксана'], {
+  address: 'вул. Сагайдачного, 12, Київ',
+  description: 'Стрижки, укладки та фарбування. Працюємо з усіма типами волосся.',
+});
 if (!ownerTgId) console.log('\n⚠ Telegram ID не передано — сповіщення про записи не надходитимуть.');

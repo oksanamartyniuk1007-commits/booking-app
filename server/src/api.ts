@@ -18,6 +18,9 @@ api.route('/', admin);
 
 api.get('/health', (c) => c.json({ ok: true }));
 
+// Для головної сторінки (лендінгу): ім'я бота, щоб кнопки вели в правильного бота
+api.get('/api/info', async (c) => c.json({ botUsername: await getBotUsername().catch(() => null) }));
+
 const BUSINESS_PUBLIC =
   'id, slug, name, niche, description, address, phone, timezone, booking_mode, slot_step_min, min_notice_min, max_days_ahead';
 
