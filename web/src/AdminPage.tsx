@@ -8,6 +8,7 @@ import {
   type MyBusiness,
   type ScheduleDay,
   type Slot,
+  type TimeOff,
 } from './api';
 import { ScheduleEditor, ServicesEditor, ShareLinks, validateSchedule, validateServices } from './editors';
 import { addDays, dayParts, duration, price, timeIn, todayIn } from './format';
@@ -396,11 +397,11 @@ function ManualBookingSheet({ data, onClose, onCreated }: { data: AdminData; onC
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Олена" />
         </label>
         <label>
-          Телефон <span className="muted small">(необов'язково)</span>
+          Телефон <span className="muted small opt">необов'язково</span>
           <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+380 67 123 45 67" />
         </label>
         <label>
-          Коментар <span className="muted small">(необов'язково)</span>
+          Коментар <span className="muted small opt">необов'язково</span>
           <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} />
         </label>
       </div>
@@ -466,6 +467,8 @@ function ScheduleTab({ bizId, initial, onSaved }: { bizId: string; initial: Sche
   const s = useSaver(() => adminApi.saveSchedule(bizId, schedule), () => validateSchedule(schedule), onSaved);
   return (
     <section>
+      <TimeOffSection bizId={bizId} />
+      <h2 className="mt">Робочий тиждень</h2>
       <p className="muted small">Зміни не впливають на вже створені записи.</p>
       <ScheduleEditor value={schedule} onChange={setSchedule} />
       <SaveBar s={s} />
@@ -473,15 +476,166 @@ function ScheduleTab({ bizId, initial, onSaved }: { bizId: string; initial: Sche
   );
 }
 
+// ---------- Вихідні та відпустки ----------
+
+function fmtRange(from: string, to: string) {
+  const f = (d: string, withMonth: boolean) => {
+    const [y, m, dd] = d.split('-').map(Number);
+    return new Intl.DateTimeFormat('uk-UA', { timeZone: 'UTC', day: 'numeric', ...(withMonth ? { month: 'long' } : {}) }).format(
+      new Date(Date.UTC(y, m - 1, dd)),
+    );
+  };
+  if (from === to) return f(from, true);
+  return from.slice(0, 7) === to.slice(0, 7) ? `${f(from, false)}–${f(to, true)}` : `${f(from, true)} – ${f(to, true)}`;
+}
+
+const REASONS = ['Відпустка', 'Вихідний', 'Лікарняний', 'Навчання'];
+
+function TimeOffSection({ bizId }: { bizId: string }) {
+  const [items, setItems] = useState<TimeOff[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  const load = useCallback(() => adminApi.timeOff(bizId).then((r) => setItems(r.items)).catch((e: Error) => setError(e.message)), [bizId]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function remove(t: TimeOff) {
+    if (!(await confirmAction(`Прибрати «${t.reason ?? 'Вихідний'}» ${fmtRange(t.from, t.to)}? Ці дні знову стануть доступні для запису.`))) return;
+    try {
+      await adminApi.deleteTimeOff(bizId, t.id);
+      haptic('success');
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <>
+      <h2>Вихідні та відпустки</h2>
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="notice">{notice}</p>}
+      {!items && !error && <div className="spinner" />}
+      {items && (
+        <ul className="list">
+          {items.map((t) => (
+            <li key={t.id} className="timeoff">
+              <span className="timeoff-icon">{t.reason === 'Лікарняний' ? '🤒' : t.reason === 'Навчання' ? '🎓' : '🌴'}</span>
+              <div className="card-main">
+                <strong>{fmtRange(t.from, t.to)}</strong>
+                <span className="muted small">{t.reason ?? 'Вихідний'} · запис закрито</span>
+              </div>
+              <button className="icon-btn" onClick={() => remove(t)} aria-label="Прибрати">
+                ✕
+              </button>
+            </li>
+          ))}
+          <li>
+            <button className="add-btn block" onClick={() => { setNotice(''); setAdding(true); }}>
+              + Додати вихідний або відпустку
+            </button>
+          </li>
+        </ul>
+      )}
+      {adding && (
+        <TimeOffSheet
+          bizId={bizId}
+          onClose={() => setAdding(false)}
+          onAdded={(conflicts) => {
+            setAdding(false);
+            setNotice(
+              conflicts
+                ? `⚠️ На ці дні вже є записи (${conflicts}). Вони не скасовуються автоматично — перенесіть їх у вкладці «Записи».`
+                : '✓ Додано. Клієнтки не зможуть записатися на ці дні.',
+            );
+            load();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function TimeOffSheet({ bizId, onClose, onAdded }: { bizId: string; onClose: () => void; onAdded: (conflicts: number) => void }) {
+  const today = todayIn('Europe/Kyiv');
+  const [from, setFrom] = useState(today);
+  const [to, setTo] = useState(today);
+  const [reason, setReason] = useState(REASONS[0]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save() {
+    if (to < from) return setError('Дата завершення має бути не раніше за дату початку');
+    setSaving(true);
+    setError('');
+    try {
+      const r = await adminApi.addTimeOff(bizId, { from, to, reason });
+      haptic('success');
+      onAdded(r.conflicts);
+    } catch (e) {
+      haptic('error');
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Sheet title="Вихідний / відпустка" onClose={onClose}>
+      <div className="form">
+        <div className="field">
+          Причина
+          <div className="chips">
+            {REASONS.map((r) => (
+              <button key={r} type="button" className={'chip' + (r === reason ? ' active' : '')} onClick={() => setReason(r)}>
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="row">
+          <label className="mini">
+            З дати
+            <input
+              type="date"
+              value={from}
+              min={today}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                if (to < e.target.value) setTo(e.target.value);
+              }}
+            />
+          </label>
+          <label className="mini">
+            По дату (включно)
+            <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+          </label>
+        </div>
+        <p className="muted small">На ці дні клієнтки не бачитимуть вільного часу.</p>
+      </div>
+      <BottomBar error={error}>
+        <button className="primary" onClick={save} disabled={saving}>
+          {saving ? 'Зберігаємо…' : `Закрити запис: ${fmtRange(from, to < from ? from : to)}`}
+        </button>
+      </BottomBar>
+    </Sheet>
+  );
+}
+
 function ProfileTab({ data, onSaved }: { data: AdminData; onSaved: () => void }) {
   const [name, setName] = useState(data.business.name);
   const [address, setAddress] = useState(data.business.address ?? '');
   const [phone, setPhone] = useState(data.business.phone ?? '');
+  const [about, setAbout] = useState(data.business.description ?? '');
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoError, setLogoError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const s = useSaver(
-    () => adminApi.saveProfile(data.business.id, { name: name.trim(), address: address.trim(), phone: phone.trim() }),
+    () =>
+      adminApi.saveProfile(data.business.id, { name: name.trim(), address: address.trim(), phone: phone.trim(), description: about.trim() }),
     () => (name.trim().length < 2 ? 'Вкажіть назву' : null),
     onSaved,
   );
@@ -556,6 +710,17 @@ function ProfileTab({ data, onSaved }: { data: AdminData; onSaved: () => void })
         <label>
           Телефон
           <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" />
+          <span className="muted small">Клієнтки зможуть подзвонити одним дотиком зі сторінки запису.</span>
+        </label>
+        <label>
+          Про вас <span className="muted small opt">необов'язково</span>
+          <textarea
+            value={about}
+            onChange={(e) => setAbout(e.target.value)}
+            rows={3}
+            maxLength={500}
+            placeholder="Напр.: Затишна студія в центрі. 8 років досвіду, працюю з професійною косметикою. Кава в подарунок ☕"
+          />
         </label>
       </div>
       <SaveBar s={s} />

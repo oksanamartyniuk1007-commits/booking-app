@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError, type BusinessPage, type CreatedBooking, type Service, type Slot, type Staff } from './api';
 import { addDays, dateTimeIn, dayParts, duration, prepayLabel, price, timeIn, todayIn } from './format';
-import { haptic, tgUserName } from './telegram';
+import { haptic, openExternal, tgUserName } from './telegram';
 import { BottomBar, Hero } from './ui';
 
 type Step = 'service' | 'staff' | 'time' | 'form' | 'done';
@@ -46,6 +46,9 @@ export default function BookingPage({ slug }: { slug: string }) {
   );
   const staffId = staffChoice === ANY ? null : staffChoice;
 
+  // Поки клієнтка сама не обрала дату — перестрибуємо на найближчий день з вільним часом (до 14 днів)
+  const [autoDate, setAutoDate] = useState(true);
+
   // Завантаження слотів при зміні дати / спеціаліста
   useEffect(() => {
     if (step !== 'time' || !service || !date) return;
@@ -54,12 +57,22 @@ export default function BookingPage({ slug }: { slug: string }) {
     setSlotsError('');
     api
       .slots(slug, service.id, staffId, date)
-      .then((r) => !cancelled && setSlots(r.slots))
+      .then((r) => {
+        if (cancelled) return;
+        const limit = addDays(todayIn(tz), 14);
+        if (autoDate && r.slots.length === 0 && date < limit) setDate(addDays(date, 1));
+        else setSlots(r.slots);
+      })
       .catch((e: Error) => !cancelled && setSlotsError(e.message));
     return () => {
       cancelled = true;
     };
-  }, [step, slug, service, staffId, date]);
+  }, [step, slug, service, staffId, date, autoDate, tz]);
+
+  // Прокрутити стрічку днів до обраного
+  useEffect(() => {
+    document.querySelector('.day.active')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [date, slots]);
 
   const days = useMemo(() => {
     if (!page) return [];
@@ -76,6 +89,8 @@ export default function BookingPage({ slug }: { slug: string }) {
   function chooseService(s: Service) {
     setService(s);
     setSlot(null);
+    setAutoDate(true);
+    setDate(todayIn(tz));
     const staff = page!.staff.filter((st) => st.serviceIds.includes(s.id));
     if (staff.length > 1) {
       setStep('staff');
@@ -125,15 +140,58 @@ export default function BookingPage({ slug }: { slug: string }) {
   }
 
   const specialistName = (id: string | undefined) => page.staff.find((s) => s.id === id)?.name;
+  const mapUrl = business.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${business.name}, ${business.address}`)}` : null;
+
+  // Прогрес: послуга → (спеціаліст) → час → дані
+  const flow: Step[] = staffForService.length > 1 ? ['service', 'staff', 'time', 'form'] : ['service', 'time', 'form'];
+  const stepNo = flow.indexOf(step) + 1;
+
+  function restart() {
+    setService(null);
+    setSlot(null);
+    setBooking(null);
+    setStaffChoice(ANY);
+    setStep('service');
+  }
 
   return (
     <div className={'page' + (step === 'form' ? ' has-bar' : '')}>
       <Hero name={business.name} url={business.logo_url} subtitle={business.address ? `📍 ${business.address}` : 'Онлайн-запис'} />
 
-      {step !== 'service' && step !== 'done' && (
-        <button className="back" onClick={back}>
-          ← Назад
-        </button>
+      {step === 'service' && (business.description || business.phone || mapUrl) && (
+        <div className="about">
+          {business.description && <p>{business.description}</p>}
+          {(business.phone || mapUrl) && (
+            <div className="row">
+              {business.phone && (
+                <a className="secondary small-btn" href={`tel:${business.phone}`}>
+                  📞 Подзвонити
+                </a>
+              )}
+              {mapUrl && (
+                <button className="secondary small-btn" onClick={() => openExternal(mapUrl)}>
+                  🗺 Як дістатися
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {stepNo > 1 && (
+        <div className="stepper">
+          <button className="back" onClick={back}>
+            ← Назад
+          </button>
+          <span className="muted small">
+            Крок {stepNo} з {flow.length}
+          </span>
+        </div>
+      )}
+      {stepNo > 0 && (
+        <div className="progress">
+          <div style={{ width: `${(stepNo / flow.length) * 100}%` }} />
+        </div>
       )}
 
       {step === 'service' && (
@@ -151,10 +209,13 @@ export default function BookingPage({ slug }: { slug: string }) {
                       {s.description && <span className="muted small">{s.description}</span>}
                       <div className="meta">
                         <span>⏱ {duration(s.duration_min)}</span>
-                        <span>{price(s.price)}</span>
+                        {(s.booking_mode ?? business.booking_mode) === 'request' && <span>· за підтвердженням майстра</span>}
                       </div>
                       {pp && <span className="badge">💳 {pp}</span>}
                     </div>
+                    <span className={'card-price' + (s.price == null ? ' muted small' : '')}>
+                      {s.price == null ? 'після\nконсультації' : price(s.price)}
+                    </span>
                     <span className="chev">›</span>
                   </button>
                 </li>
@@ -202,7 +263,7 @@ export default function BookingPage({ slug }: { slug: string }) {
             {days.map((d) => {
               const p = dayParts(d);
               return (
-                <button key={d} className={'day' + (d === date ? ' active' : '')} onClick={() => { setDate(d); setSlot(null); }}>
+                <button key={d} className={'day' + (d === date ? ' active' : '')} onClick={() => { setAutoDate(false); setDate(d); setSlot(null); }}>
                   <span className="small">{p.weekday}</span>
                   <strong>{p.day}</strong>
                   <span className="small">{p.month}</span>
@@ -274,7 +335,7 @@ export default function BookingPage({ slug }: { slug: string }) {
               ) : (
                 <label key={f.id}>
                   {f.label}
-                  {!f.required && <span className="muted small"> (необов'язково)</span>}
+                  {!f.required && <span className="muted small opt">необов'язково</span>}
                   {f.kind === 'textarea' ? (
                     <textarea
                       value={(answers[f.id] as string) ?? ''}
@@ -293,7 +354,7 @@ export default function BookingPage({ slug }: { slug: string }) {
               ),
             )}
             <label>
-              Коментар <span className="muted small">(необов'язково)</span>
+              Коментар <span className="muted small opt">необов'язково</span>
               <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} />
             </label>
           </form>
@@ -325,10 +386,37 @@ export default function BookingPage({ slug }: { slug: string }) {
             </p>
           )}
           {booking.status === 'confirmed' && <p className="muted">Нагадаємо напередодні візиту.</p>}
+          <div className="done-actions">
+            <button className="secondary" onClick={() => openExternal(calendarUrl(service, booking.starts_at, business))}>
+              📅 Додати в календар
+            </button>
+            {mapUrl && (
+              <button className="secondary" onClick={() => openExternal(mapUrl)}>
+                🗺 Як дістатися
+              </button>
+            )}
+            <button className="link-btn center-self" onClick={restart}>
+              Записатися на ще одну послугу
+            </button>
+          </div>
         </section>
       )}
     </div>
   );
+}
+
+/** Посилання «Додати в Google Календар» (працює і з телефона, і в Telegram) */
+function calendarUrl(service: Service, startIso: string, business: BusinessPage['business']) {
+  const fmt = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const start = Date.parse(startIso);
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `${service.name} — ${business.name}`,
+    dates: `${fmt(start)}/${fmt(start + service.duration_min * 60_000)}`,
+    details: business.phone ? `Телефон: ${business.phone}` : 'Онлайн-запис',
+    ...(business.address ? { location: business.address } : {}),
+  });
+  return `https://calendar.google.com/calendar/render?${params}`;
 }
 
 function Avatar({ staff }: { staff: Staff }) {

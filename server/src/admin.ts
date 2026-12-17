@@ -96,6 +96,7 @@ function rowsToSchedule(rows: { weekday: number; start_time: string; end_time: s
 const ServiceSchema = z.object({
   id: z.string().uuid().optional(), // немає id = нова послуга
   name: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(300).nullable().optional(),
   duration_min: z.number().int().min(5).max(720),
   buffer_min: z.number().int().min(0).max(240).default(0),
   price: z.number().min(0).max(1_000_000).nullable(),
@@ -113,6 +114,7 @@ admin.get('/api/templates', (c) =>
       emoji: n.emoji,
       services: n.services.map((s) => ({
         name: s.name,
+        description: s.description ?? null,
         duration_min: s.duration_min,
         buffer_min: s.buffer_min ?? 0,
         price: s.price,
@@ -206,6 +208,7 @@ function serviceRow(businessId: string, s: z.infer<typeof ServiceSchema>, positi
   return {
     business_id: businessId,
     name: s.name,
+    description: s.description || null,
     duration_min: s.duration_min,
     buffer_min: s.buffer_min,
     price: s.price,
@@ -238,19 +241,20 @@ admin.get('/api/admin/:bizId', async (c) => {
   const [services, hours] = await Promise.all([
     db
       .from('services')
-      .select('id, name, duration_min, buffer_min, price, booking_mode')
+      .select('id, name, description, duration_min, buffer_min, price, booking_mode')
       .eq('business_id', m.business.id)
       .eq('is_active', true)
       .order('position'),
     db.from('working_hours').select('weekday, start_time, end_time').eq('staff_id', m.id),
   ]);
+  const about = await db.from('businesses').select('description').eq('id', m.business.id).single();
   if (services.error) throw services.error;
   if (hours.error) throw hours.error;
 
   const logo = await db.from('businesses').select('logo_url').eq('id', m.business.id).maybeSingle(); // помилка = міграції 0004 ще немає
 
   return c.json({
-    business: { ...m.business, logo_url: logo.error ? null : (logo.data?.logo_url ?? null) },
+    business: { ...m.business, description: about.data?.description ?? null, logo_url: logo.error ? null : (logo.data?.logo_url ?? null) },
     logoSupported: !logo.error,
     botUsername: await getBotUsername(),
     services: services.data.map((s) => ({ ...s, price: s.price == null ? null : Number(s.price), requires_confirmation: s.booking_mode === 'request' })),
@@ -262,6 +266,7 @@ const ProfileSchema = z.object({
   name: z.string().trim().min(2).max(100),
   address: z.string().trim().max(200).optional(),
   phone: z.string().trim().max(30).optional(),
+  description: z.string().trim().max(500).optional(),
 });
 
 admin.put('/api/admin/:bizId/profile', async (c) => {
@@ -273,7 +278,12 @@ admin.put('/api/admin/:bizId/profile', async (c) => {
   if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Перевірте дані' }, 400);
   const { error } = await db
     .from('businesses')
-    .update({ name: parsed.data.name, address: parsed.data.address || null, phone: parsed.data.phone || null })
+    .update({
+      name: parsed.data.name,
+      address: parsed.data.address || null,
+      phone: parsed.data.phone || null,
+      description: parsed.data.description || null,
+    })
     .eq('id', m.business.id);
   if (error) throw error;
   return c.json({ ok: true });
@@ -530,6 +540,72 @@ admin.post('/api/admin/:bizId/bookings', async (c) => {
     `✅ <b>Вас записано!</b>\n\n<b>${escapeHtml(service.name)}</b>\n📅 ${formatUk(startsAt, m.business.timezone)}\n📍 ${escapeHtml(m.business.name)}${m.business.address ? ', ' + escapeHtml(m.business.address) : ''}\n\nНагадаємо напередодні.`,
   );
   return c.json({ id: ins.data.id }, 201);
+});
+
+// ---------- Вихідні та відпустки ----------
+// Зберігаються як цілі дні в поясі бізнесу: [from 00:00, to+1 00:00). getSlots уже враховує time_off.
+
+const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const TimeOffSchema = z
+  .object({ from: DateStr, to: DateStr, reason: z.string().trim().max(100).optional() })
+  .refine((v) => v.from <= v.to, { message: 'Дата завершення має бути не раніше за дату початку' });
+
+admin.get('/api/admin/:bizId/time-off', async (c) => {
+  const user = tgUser(c);
+  if (!user) return c.json(NOT_TG, 401);
+  const m = await manageable(c.req.param('bizId'), user.id);
+  if (!m) return c.json({ error: 'Немає доступу' }, 403);
+  const tz = m.business.timezone;
+  const { data, error } = await db
+    .from('time_off')
+    .select('id, starts_at, ends_at, reason')
+    .eq('staff_id', m.id)
+    .gt('ends_at', zonedToUtc(todayIn(tz), '00:00', tz).toISOString())
+    .order('starts_at');
+  if (error) throw error;
+  // назад у локальні дати: останній день = день перед ends_at
+  const items = data.map((t) => ({
+    id: t.id,
+    reason: t.reason,
+    from: todayIn(tz, new Date(t.starts_at)),
+    to: todayIn(tz, new Date(Date.parse(t.ends_at) - 1)),
+  }));
+  return c.json({ items });
+});
+
+admin.post('/api/admin/:bizId/time-off', async (c) => {
+  const user = tgUser(c);
+  if (!user) return c.json(NOT_TG, 401);
+  const m = await manageable(c.req.param('bizId'), user.id);
+  if (!m) return c.json({ error: 'Немає доступу' }, 403);
+  const parsed = TimeOffSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? 'Перевірте дати' }, 400);
+  const tz = m.business.timezone;
+  const startsAt = zonedToUtc(parsed.data.from, '00:00', tz).toISOString();
+  const endsAt = zonedToUtc(addDays(parsed.data.to, 1), '00:00', tz).toISOString();
+
+  const ins = await db.from('time_off').insert({ staff_id: m.id, starts_at: startsAt, ends_at: endsAt, reason: parsed.data.reason || null });
+  if (ins.error) throw ins.error;
+
+  // Записи, які вже стоять на ці дні — власниці треба їх перенести
+  const { count } = await db
+    .from('bookings')
+    .select('id', { count: 'exact', head: true })
+    .eq('staff_id', m.id)
+    .in('status', ACTIVE_STATUSES as unknown as string[])
+    .lt('starts_at', endsAt)
+    .gt('ends_at', startsAt);
+  return c.json({ ok: true, conflicts: count ?? 0 }, 201);
+});
+
+admin.delete('/api/admin/:bizId/time-off/:id', async (c) => {
+  const user = tgUser(c);
+  if (!user) return c.json(NOT_TG, 401);
+  const m = await manageable(c.req.param('bizId'), user.id);
+  if (!m) return c.json({ error: 'Немає доступу' }, 403);
+  const { error } = await db.from('time_off').delete().eq('id', c.req.param('id')).eq('staff_id', m.id);
+  if (error) throw error;
+  return c.json({ ok: true });
 });
 
 // ---------- Логотип ----------

@@ -20,6 +20,12 @@ export function ServicesEditor({ value, onChange }: { value: EditableService[]; 
               🗑
             </button>
           </div>
+          <input
+            placeholder="Короткий опис для клієнтів (необов'язково)"
+            value={s.description ?? ''}
+            maxLength={300}
+            onChange={(e) => update(i, { description: e.target.value })}
+          />
           <div className="row">
             <label className="mini">
               Тривалість, хв
@@ -64,7 +70,10 @@ export function ServicesEditor({ value, onChange }: { value: EditableService[]; 
       <button type="button" className="add-btn" onClick={add}>
         + Додати послугу
       </button>
-      <p className="muted small">Порожня ціна = «ціна після консультації». Перерва після — час на прибирання чи стерилізацію.</p>
+      <p className="muted small">
+        Порожня ціна = «ціна після консультації». Перерва після — час на прибирання чи стерилізацію. Якщо тривалість залежить від
+        клієнтки (напр. фарбування), увімкніть «Запис лише після мого підтвердження».
+      </p>
     </div>
   );
 }

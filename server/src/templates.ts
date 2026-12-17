@@ -2,6 +2,7 @@
 
 export interface ServiceTemplate {
   name: string;
+  description?: string;
   duration_min: number;
   buffer_min?: number;
   price: number | null;
@@ -67,8 +68,26 @@ export const NICHES: NicheTemplate[] = [
     formFields: [],
   },
   {
+    key: 'hair',
+    label: 'Перукарня',
+    emoji: '💇‍♀️',
+    booking_mode: 'instant',
+    staffTitle: 'Майстер-перукар',
+    services: [
+      { name: 'Жіноча стрижка', description: 'Консультація, миття голови, стрижка та легка укладка', duration_min: 60, buffer_min: 10, price: 650 },
+      { name: 'Стрижка + укладка', description: 'Стрижка та об’ємна укладка феном або праскою', duration_min: 90, buffer_min: 10, price: 900 },
+      { name: 'Укладка', description: 'Святкова або повсякденна укладка', duration_min: 45, buffer_min: 10, price: 500 },
+      { name: 'Чоловіча стрижка', duration_min: 40, buffer_min: 5, price: 400 },
+      { name: 'Дитяча стрижка', description: 'Для дітей до 12 років', duration_min: 30, buffer_min: 5, price: 350 },
+      { name: 'Фарбування в один тон', description: 'Ціна залежить від довжини та густоти волосся', duration_min: 120, buffer_min: 15, price: null, booking_mode: 'request' },
+      { name: 'Складне фарбування', description: 'Балаяж, airtouch, мелірування — після консультації', duration_min: 240, buffer_min: 15, price: null, booking_mode: 'request' },
+      { name: 'Догляд і відновлення', description: 'Глибоке живлення та відновлення волосся', duration_min: 60, buffer_min: 10, price: 800 },
+    ],
+    formFields: [{ label: 'Довжина волосся / побажання', kind: 'text' }],
+  },
+  {
     key: 'barber',
-    label: 'Барбершоп / перукарня',
+    label: 'Барбершоп',
     emoji: '💈',
     booking_mode: 'instant',
     staffTitle: 'Барбер',

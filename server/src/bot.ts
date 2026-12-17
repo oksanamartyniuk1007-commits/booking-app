@@ -41,7 +41,14 @@ export function setupBot() {
   bot.command('start', async (ctx) => {
     const slug = ctx.match; // t.me/<bot>?start=<slug> — запис до конкретного бізнесу
     if (slug) {
-      await ctx.reply('Оберіть послугу та зручний час:', { reply_markup: openButton('📅 Записатися', `/b/${slug}`) });
+      const { data: biz } = await db.from('businesses').select('name, address').eq('slug', slug).maybeSingle();
+      const head = biz
+        ? `Вітаємо! 👋 Це онлайн-запис до <b>${escapeHtml(biz.name)}</b>${biz.address ? `\n📍 ${escapeHtml(biz.address)}` : ''}\n\n`
+        : '';
+      await ctx.reply(`${head}Оберіть послугу та зручний час — це займе хвилину. Ми нагадаємо про візит напередодні.`, {
+        parse_mode: 'HTML',
+        reply_markup: openButton('📅 Записатися', `/b/${slug}`),
+      });
       return;
     }
     const { count } = await db

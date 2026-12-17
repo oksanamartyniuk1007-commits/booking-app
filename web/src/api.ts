@@ -101,6 +101,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export interface EditableService {
   id?: string;
   name: string;
+  description?: string | null;
   duration_min: number;
   buffer_min: number;
   price: number | null;
@@ -131,11 +132,24 @@ export interface MyBusiness {
 }
 
 export interface AdminData {
-  business: MyBusiness & { address: string | null; phone: string | null; timezone: string; logo_url: string | null };
+  business: MyBusiness & {
+    address: string | null;
+    phone: string | null;
+    description: string | null;
+    timezone: string;
+    logo_url: string | null;
+  };
   logoSupported: boolean;
   botUsername: string | null;
   services: EditableService[];
   schedule: ScheduleDay[];
+}
+
+export interface TimeOff {
+  id: string;
+  from: string; // YYYY-MM-DD, включно
+  to: string;
+  reason: string | null;
 }
 
 export interface AdminBooking {
@@ -160,7 +174,11 @@ export const adminApi = {
   load: (id: string) => request<AdminData>(`/api/admin/${id}`),
   bookings: (id: string) =>
     request<{ bookings: AdminBooking[]; formFields: { id: string; label: string }[] }>(`/api/admin/${id}/bookings`),
-  saveProfile: (id: string, body: { name: string; address?: string; phone?: string }) =>
+  timeOff: (id: string) => request<{ items: TimeOff[] }>(`/api/admin/${id}/time-off`),
+  addTimeOff: (id: string, body: { from: string; to: string; reason?: string }) =>
+    request<{ ok: true; conflicts: number }>(`/api/admin/${id}/time-off`, { method: 'POST', body: JSON.stringify(body) }),
+  deleteTimeOff: (id: string, timeOffId: string) => request(`/api/admin/${id}/time-off/${timeOffId}`, { method: 'DELETE' }),
+  saveProfile: (id: string, body: { name: string; address?: string; phone?: string; description?: string }) =>
     request(`/api/admin/${id}/profile`, { method: 'PUT', body: JSON.stringify(body) }),
   saveServices: (id: string, services: EditableService[]) =>
     request(`/api/admin/${id}/services`, { method: 'PUT', body: JSON.stringify(services) }),

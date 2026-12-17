@@ -177,11 +177,11 @@ export default function SetupPage() {
             <input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
           </label>
           <label>
-            Адреса <span className="muted small">(необов'язково)</span>
+            Адреса <span className="muted small opt">необов'язково</span>
             <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="вул. Шевченка, 10, Львів" />
           </label>
           <label>
-            Телефон <span className="muted small">(необов'язково)</span>
+            Телефон <span className="muted small opt">необов'язково</span>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="+380 67 123 45 67" />
           </label>
         </section>
