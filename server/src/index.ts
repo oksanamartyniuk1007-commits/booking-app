@@ -9,6 +9,7 @@ import path from 'node:path';
 import { api } from './api.js';
 import { registerBookingActions, tick } from './reminders.js';
 import { bot, PUBLIC_URL, setupBot, startBot } from './bot.js';
+import { registerPlatformCommands } from './platform.js';
 
 const PORT = Number(process.env.PORT ?? 3000);
 // Telegram дозволяє в секреті лише A-Z a-z 0-9 _ -, а згенерований Render-ом може містити + / =.
@@ -18,7 +19,10 @@ const WEBHOOK_SECRET = process.env.TG_WEBHOOK_SECRET
   : undefined;
 
 setupBot();
-if (bot) registerBookingActions(bot);
+if (bot) {
+  registerBookingActions(bot);
+  registerPlatformCommands(bot); // /stats для власниці сервісу
+}
 
 // ---------- Планувальник: Supabase pg_cron викликає кожні 5 хв ----------
 // Безпечно викликати будь-коли: надсилає лише ті нагадування, яким настав час, і лише один раз.

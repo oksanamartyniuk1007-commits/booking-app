@@ -5,6 +5,7 @@ import { db, ACTIVE_STATUSES } from './db.js';
 import { verifyInitData, type TgUser } from './telegram-auth.js';
 import { NICHES } from './templates.js';
 import { bot, notify, escapeHtml, setOwnerMenu, openButton } from './bot.js';
+import { announceNewBusiness } from './platform.js';
 import { formatUk, todayIn, zonedToUtc, addDays } from './time.js';
 import { getSlots, staffForService } from './slots.js';
 import { normalizePhone } from './phone.js';
@@ -202,6 +203,14 @@ admin.post('/api/setup', async (c) => {
   }
 
   await setOwnerMenu(user.id); // тепер у власниці з'являється кнопка «Мій бізнес»
+  await announceNewBusiness({
+    name: input.name,
+    slug: biz.slug,
+    niche: niche.label,
+    ownerName: input.ownerName,
+    services: input.services.length,
+    username: user.username,
+  }).catch((e) => console.warn('Platform notify:', (e as Error).message));
   return c.json({ id: biz.id, slug: biz.slug, botUsername: await getBotUsername() }, 201);
 });
 
